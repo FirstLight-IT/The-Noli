@@ -4,7 +4,7 @@ using System.Collections.Generic;
 [Serializable]
 public sealed class GlobalAnalyticsSubmission
 {
-    public int schemaVersion = 1;
+    public int schemaVersion = 2;
     public string accountId = string.Empty;
     public string playthroughId = string.Empty;
     public string gameVersion = string.Empty;
@@ -24,6 +24,8 @@ public sealed class GlobalChapterAnalyticsResult
     public double engagementRatePercent;
     public double dialogueSkipRatePercent;
     public double artifactDiscoveryRatePercent;
+    public bool hasArtifactDiscoveryDetails;
+    public List<string> discoveredArtifactIds = new();
     public double playTimeSeconds;
 }
 
@@ -76,6 +78,8 @@ public static class GlobalAnalyticsSubmissionFactory
                 engagementRatePercent = official.engagementRatePercent,
                 dialogueSkipRatePercent = official.dialogueSkipRatePercent,
                 artifactDiscoveryRatePercent = official.artifactDiscoveryRatePercent,
+                hasArtifactDiscoveryDetails = official.hasArtifactDiscoveryDetails,
+                discoveredArtifactIds = new List<string>(official.discoveredArtifactIds),
                 playTimeSeconds = official.playTimeSeconds
             });
         }

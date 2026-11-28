@@ -34,11 +34,17 @@ public sealed class LibrarianDashboardController : MonoBehaviour
     [SerializeField] private TMP_Text globalAveragePlaytimeText;
     [SerializeField] private TMP_Text globalResultsHeaderText;
     [SerializeField] private TMP_Text globalAnalyticsText;
+    [SerializeField] private Button refreshGlobalAnalyticsButton;
+    [SerializeField] private TMP_Text lastUpdatedText;
     [SerializeField] private TMP_Text engagementCardText;
     [SerializeField] private TMP_Text quizScoreCardText;
     [SerializeField] private TMP_Text dialogueSkipCardText;
     [SerializeField] private TMP_Text artifactDiscoveryAverageText;
     [SerializeField] private GameObject artifactDiscoveryTable;
+    [SerializeField] private TextAsset artifactCatalogJson;
+    [SerializeField] private ScrollRect artifactDiscoveryScroll;
+    [SerializeField] private RectTransform artifactDiscoveryContent;
+    [SerializeField] private GameObject artifactDiscoveryRowPrefab;
     [SerializeField] private AnalyticsMetricBarView engagementMetric;
     [SerializeField] private AnalyticsMetricBarView quizScoreMetric;
     [SerializeField] private AnalyticsMetricBarView dialogueAttentionMetric;
@@ -75,20 +81,23 @@ public sealed class LibrarianDashboardController : MonoBehaviour
     private int pendingReviewDecision;
     private string dashboardStatusMessage = string.Empty;
     private readonly List<TeacherRequestRowView> activeTeacherRows = new();
+    private readonly List<ArtifactDiscoveryRowView> artifactDiscoveryRows = new();
 
     private static readonly Color SelectedChapterColor =
-        new(0.525f, 0.357f, 0.196f, 1f);
+        new(0.953f, 0.420f, 0.404f, 1f);
     private static readonly Color UnselectedChapterColor =
-        new(0.953f, 0.898f, 0.784f, 1f);
-    private static readonly Color SelectedChapterTextColor = Color.white;
+        new(0.985f, 0.985f, 0.985f, 1f);
+    private static readonly Color SelectedChapterTextColor =
+        new(0.045f, 0.045f, 0.045f, 1f);
     private static readonly Color UnselectedChapterTextColor =
-        new(0.235f, 0.161f, 0.118f, 1f);
+        new(0.045f, 0.045f, 0.045f, 1f);
 
     private void Awake()
     {
         backButton.onClick.AddListener(ReturnToMainMenu);
         teacherVerificationTabButton.onClick.AddListener(ShowTeacherVerification);
         globalAnalyticsTabButton.onClick.AddListener(ShowGlobalAnalytics);
+        refreshGlobalAnalyticsButton?.onClick.AddListener(RefreshGlobalAnalytics);
         previousTeacherButton?.onClick.AddListener(ShowPreviousTeacher);
         nextTeacherButton?.onClick.AddListener(ShowNextTeacher);
         refreshTeachersButton?.onClick.AddListener(RefreshPendingTeachers);
@@ -99,7 +108,6 @@ public sealed class LibrarianDashboardController : MonoBehaviour
         if (chapterDropdown != null)
             chapterDropdown.onValueChanged.AddListener(ShowSelectedAnalyticsChapter);
         BindChapterTabs();
-
         teacherVerificationRoot.SetActive(false);
         globalAnalyticsRoot.SetActive(false);
         SetBusy(true);
@@ -125,6 +133,7 @@ public sealed class LibrarianDashboardController : MonoBehaviour
         backButton.onClick.RemoveListener(ReturnToMainMenu);
         teacherVerificationTabButton.onClick.RemoveListener(ShowTeacherVerification);
         globalAnalyticsTabButton.onClick.RemoveListener(ShowGlobalAnalytics);
+        refreshGlobalAnalyticsButton?.onClick.RemoveListener(RefreshGlobalAnalytics);
         previousTeacherButton?.onClick.RemoveListener(ShowPreviousTeacher);
         nextTeacherButton?.onClick.RemoveListener(ShowNextTeacher);
         refreshTeachersButton?.onClick.RemoveListener(RefreshPendingTeachers);
@@ -152,6 +161,7 @@ public sealed class LibrarianDashboardController : MonoBehaviour
     {
         teacherVerificationRoot.SetActive(true);
         globalAnalyticsRoot.SetActive(false);
+        UpdateSectionTabState(showingGlobalAnalytics: false);
         await LoadPendingTeachers();
     }
 
@@ -164,6 +174,17 @@ public sealed class LibrarianDashboardController : MonoBehaviour
     {
         teacherVerificationRoot.SetActive(false);
         globalAnalyticsRoot.SetActive(true);
+        UpdateSectionTabState(showingGlobalAnalytics: true);
+        await LoadGlobalAnalyticsAsync();
+    }
+
+    private void RefreshGlobalAnalytics()
+    {
+        _ = LoadGlobalAnalyticsAsync();
+    }
+
+    private async Task LoadGlobalAnalyticsAsync()
+    {
         SetBusy(true);
         SetStatusText("Loading Global Analytics...");
         globalAnalyticsText.SetText("Loading aggregated results...");
@@ -178,12 +199,37 @@ public sealed class LibrarianDashboardController : MonoBehaviour
         if (!result.Success)
         {
             globalAnalyticsText.SetText("Global Analytics could not be loaded.");
+            SetText(lastUpdatedText, "LAST UPDATED: -");
             SetStatusText(result.Error);
             return;
         }
 
         SetStatusText(string.Empty);
         RenderGlobalAnalytics(result.Response);
+        SetText(lastUpdatedText, $"LAST UPDATED: {DateTime.Now:hh:mm:ss tt}");
+    }
+
+    private void UpdateSectionTabState(bool showingGlobalAnalytics)
+    {
+        SetSectionTabVisual(
+            teacherVerificationTabButton,
+            selected: !showingGlobalAnalytics);
+        SetSectionTabVisual(
+            globalAnalyticsTabButton,
+            selected: showingGlobalAnalytics);
+    }
+
+    private static void SetSectionTabVisual(Button button, bool selected)
+    {
+        if (button == null)
+            return;
+
+        if (button.TryGetComponent(out Image background))
+            background.color = selected ? SelectedChapterColor : UnselectedChapterColor;
+
+        TMP_Text label = button.GetComponentInChildren<TMP_Text>(true);
+        if (label != null)
+            label.color = UnselectedChapterTextColor;
     }
 
     private void RenderGlobalAnalytics(GlobalAnalyticsDashboardResponse response)
@@ -245,7 +291,7 @@ public sealed class LibrarianDashboardController : MonoBehaviour
                 "<size=34><b>0</b></size>\n" +
                 "<size=15>UNIQUE PARTICIPANTS</size>");
             SetText(globalAveragePlaytimeText,
-                "<size=34><b>—</b></size>\n<size=15>AVERAGE PLAYTIME</size>");
+                "<size=34><b>-</b></size>\n<size=15>AVERAGE PLAYTIME</size>");
             SetText(globalResultsHeaderText,
                 $"<b>{FormatChapterLabel(selectedChapterId)} AVERAGE RESULTS</b>");
             globalAnalyticsText.SetText(
@@ -269,13 +315,14 @@ public sealed class LibrarianDashboardController : MonoBehaviour
             $"<size=34><b>{chapter.averageEngagementRatePercent:0.#}%</b></size>\n" +
             "<size=14>PLAYER ENGAGEMENT</size>");
         SetText(quizScoreCardText,
-            $"<size=34><b>{chapter.averageQuizScoreRatePercent:0.#}</b></size>\n" +
+            $"<size=34><b>{chapter.averageQuizScoreRatePercent:0.#}%</b></size>\n" +
             "<size=14>AVERAGE QUIZ SCORE</size>");
         SetText(dialogueSkipCardText,
             $"<size=34><b>{chapter.averageDialogueSkipRatePercent:0.#}%</b></size>\n" +
             "<size=14>DIALOGUE SKIP RATE</size>");
         SetText(artifactDiscoveryAverageText,
-            $"CHAPTER AVERAGE  {chapter.averageArtifactDiscoveryRatePercent:0.#}%");
+            $"AVG  {chapter.averageArtifactDiscoveryRatePercent:0.#}%  /  SCROLL");
+        RenderArtifactDiscoveryList(chapter);
 
         if (engagementCardText == null)
             engagementMetric?.SetValue("Engagement", chapter.averageEngagementRatePercent);
@@ -293,6 +340,72 @@ public sealed class LibrarianDashboardController : MonoBehaviour
             artifactDiscoveryMetric?.SetValue(
                 "Artifact Discovery",
                 chapter.averageArtifactDiscoveryRatePercent);
+        }
+    }
+
+    private void RenderArtifactDiscoveryList(GlobalChapterAnalyticsAggregate chapter)
+    {
+        foreach (ArtifactDiscoveryRowView row in artifactDiscoveryRows)
+        {
+            if (row != null)
+            {
+                row.gameObject.SetActive(false);
+                Destroy(row.gameObject);
+            }
+        }
+        artifactDiscoveryRows.Clear();
+
+        if (artifactDiscoveryContent == null || artifactDiscoveryRowPrefab == null)
+            return;
+
+        List<ArtifactCatalogDisplayEntry> catalog = ArtifactJson.GetDisplayEntries(
+            artifactCatalogJson,
+            GameLanguage.CurrentCode);
+        Dictionary<string, ArtifactDiscoveryAggregate> aggregateById = new(
+            StringComparer.OrdinalIgnoreCase);
+        if (chapter?.artifacts != null)
+        {
+            foreach (ArtifactDiscoveryAggregate aggregate in chapter.artifacts)
+            {
+                if (aggregate != null && !string.IsNullOrWhiteSpace(aggregate.artifactId))
+                    aggregateById[aggregate.artifactId.Trim()] = aggregate;
+            }
+        }
+
+        for (int index = 0; index < catalog.Count; index++)
+        {
+            ArtifactCatalogDisplayEntry entry = catalog[index];
+            aggregateById.TryGetValue(entry.ArtifactId, out ArtifactDiscoveryAggregate aggregate);
+            int discoveries = aggregate?.discoveryCount ?? 0;
+            string rate = chapter.artifactDetailParticipantCount > 0
+                ? $"{discoveries * 100d / chapter.artifactDetailParticipantCount:0.#}%"
+                : "-";
+            GameObject rowObject = Instantiate(
+                artifactDiscoveryRowPrefab,
+                artifactDiscoveryContent,
+                false);
+            ArtifactDiscoveryRowView row = rowObject.GetComponent<ArtifactDiscoveryRowView>();
+            if (row == null)
+            {
+                Destroy(rowObject);
+                continue;
+            }
+            row.name = $"Artifact Discovery Row {index + 1}";
+            if (artifactDiscoveryAverageText != null)
+            {
+                foreach (TMP_Text label in row.GetComponentsInChildren<TMP_Text>(true))
+                    label.font = artifactDiscoveryAverageText.font;
+            }
+
+            row.Bind(entry.DisplayName, rate);
+            artifactDiscoveryRows.Add(row);
+        }
+
+        if (artifactDiscoveryScroll != null)
+        {
+            Canvas.ForceUpdateCanvases();
+            LayoutRebuilder.ForceRebuildLayoutImmediate(artifactDiscoveryContent);
+            artifactDiscoveryScroll.verticalNormalizedPosition = 1f;
         }
     }
 
@@ -637,21 +750,18 @@ public sealed class LibrarianDashboardController : MonoBehaviour
         SetText(declinedRequestCountText,
             $"<size=34><b>{declinedCount}</b></size>\n<size=14>DECLINED REQUESTS</size>");
 
-        Color selectedBackground = new(0.525f, 0.357f, 0.196f, 1f);
-        Color unselectedBackground = new(0.953f, 0.898f, 0.784f, 1f);
-        Color ink = new(0.235f, 0.161f, 0.118f, 1f);
         if (pendingRequestsTabBackground != null)
             pendingRequestsTabBackground.color = showAllTeacherRequests
-                ? unselectedBackground
-                : selectedBackground;
+                ? UnselectedChapterColor
+                : SelectedChapterColor;
         if (allRequestsTabBackground != null)
             allRequestsTabBackground.color = showAllTeacherRequests
-                ? selectedBackground
-                : unselectedBackground;
+                ? SelectedChapterColor
+                : UnselectedChapterColor;
         if (pendingRequestsTabText != null)
-            pendingRequestsTabText.color = showAllTeacherRequests ? ink : Color.white;
+            pendingRequestsTabText.color = SelectedChapterTextColor;
         if (allRequestsTabText != null)
-            allRequestsTabText.color = showAllTeacherRequests ? Color.white : ink;
+            allRequestsTabText.color = SelectedChapterTextColor;
 
         foreach (TeacherRequestRowView row in activeTeacherRows)
         {
@@ -697,6 +807,14 @@ public sealed class LibrarianDashboardController : MonoBehaviour
         if (teacherTableContent?.parent?.parent is not RectTransform applicationsPanel)
             return;
 
+        if (applicationsPanel.TryGetComponent(out LayoutElement applicationsLayout))
+        {
+            applicationsLayout.minHeight = 300f;
+            applicationsLayout.preferredHeight = 420f;
+            applicationsLayout.flexibleHeight = 1f;
+            return;
+        }
+
         Vector2 anchorMin = applicationsPanel.anchorMin;
         anchorMin.y = showAllTeacherRequests
             ? 0.045f
@@ -718,6 +836,8 @@ public sealed class LibrarianDashboardController : MonoBehaviour
         backButton.interactable = !busy;
         teacherVerificationTabButton.interactable = !busy;
         globalAnalyticsTabButton.interactable = !busy;
+        if (refreshGlobalAnalyticsButton != null)
+            refreshGlobalAnalyticsButton.interactable = !busy;
         if (refreshTeachersButton != null)
             refreshTeachersButton.interactable = !busy;
         if (pendingRequestsTabButton != null)

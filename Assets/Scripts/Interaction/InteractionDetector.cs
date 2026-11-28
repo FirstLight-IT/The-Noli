@@ -4,6 +4,8 @@ using UnityEngine.InputSystem;
 
 public class InteractionDetector : MonoBehaviour
 {
+    public static Transform CurrentInteractor { get; private set; }
+
     [Tooltip("Point NPCs should face, usually the player's sprite feet. Uses the player's Animator child when unassigned.")]
     [SerializeField] private Transform facingTarget;
 
@@ -60,7 +62,24 @@ public class InteractionDetector : MonoBehaviour
         if (AmbientNPC.IsHintCameraPanning)
             return;
 
-        GetClosestInteractable()?.interact();
+        IInteractable interactable = SittableChair.ActivePlayerSeat != null
+            ? SittableChair.ActivePlayerSeat
+            : GetClosestInteractable();
+
+        if (interactable == null)
+            return;
+
+        Rigidbody2D playerBody = GetComponentInParent<Rigidbody2D>();
+        CurrentInteractor = playerBody != null ? playerBody.transform : transform;
+
+        try
+        {
+            interactable.interact();
+        }
+        finally
+        {
+            CurrentInteractor = null;
+        }
     }
 
     private IInteractable GetClosestInteractable()
@@ -94,7 +113,10 @@ public class InteractionDetector : MonoBehaviour
 
         IInteractable closest = GetClosestInteractable();
         if (ReferenceEquals(closest, highlightedInteractable))
+        {
+            highlightedInteractable?.showHighlight(true);
             return;
+        }
 
         highlightedInteractable?.showHighlight(false);
         highlightedInteractable = closest;

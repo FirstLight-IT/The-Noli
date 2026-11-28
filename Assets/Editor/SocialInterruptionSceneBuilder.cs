@@ -44,7 +44,7 @@ public static class SocialInterruptionSceneBuilder
         TMP_Text instruction = CreateText(canvas.transform, "Instruction",
             "Press both keys together — arrows or WASD — inside the frame", 23, FontStyles.Normal,
             new Vector2(0.5f, 0.865f), new Vector2(0.5f, 0.865f), new Vector2(900f, 45f));
-        TMP_Text chordCount = CreateText(canvas.transform, "Chord Count", "CHORD 1 / 8", 21, FontStyles.Bold,
+        TMP_Text chordCount = CreateText(canvas.transform, "Chord Count", "CHORD 1 / 5", 21, FontStyles.Bold,
             new Vector2(0.5f, 0.81f), new Vector2(0.5f, 0.81f), new Vector2(400f, 40f));
 
         GameObject highway = CreatePanel(canvas.transform, "Note Highway", new Color(0.08f, 0.06f, 0.13f, 0.98f),
@@ -99,7 +99,7 @@ public static class SocialInterruptionSceneBuilder
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(660f, 330f));
         TMP_Text resultText = CreateText(resultPanel.transform, "Result Text", "Interruption complete!", 38, FontStyles.Bold,
             new Vector2(0.5f, 0.62f), new Vector2(0.5f, 0.62f), new Vector2(560f, 140f));
-        Button playAgain = CreateButton(resultPanel.transform, "Play Again Button", "PLAY AGAIN",
+        Button playAgain = CreateButton(resultPanel.transform, "Primary Action Button", "START",
             new Vector2(0.5f, 0.25f), new Vector2(300f, 70f));
         resultPanel.SetActive(false);
 
@@ -113,7 +113,6 @@ public static class SocialInterruptionSceneBuilder
         Set(serializedGame, "resultPanel", resultPanel);
         Set(serializedGame, "resultText", resultText);
         Set(serializedGame, "playAgainButton", playAgain);
-        serializedGame.FindProperty("transitionReturnDelaySeconds").floatValue = 1.25f;
         serializedGame.ApplyModifiedPropertiesWithoutUndo();
 
         EditorSceneManager.SaveScene(scene, ScenePath);

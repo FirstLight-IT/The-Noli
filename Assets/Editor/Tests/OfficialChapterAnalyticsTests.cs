@@ -19,6 +19,9 @@ public sealed class OfficialChapterAnalyticsTests
         Assert.That(snapshot.engagementRatePercent, Is.EqualTo(73d));
         Assert.That(snapshot.dialogueSkipRatePercent, Is.EqualTo(20d));
         Assert.That(snapshot.artifactDiscoveryRatePercent, Is.EqualTo(60d));
+        Assert.That(snapshot.hasArtifactDiscoveryDetails, Is.True);
+        Assert.That(snapshot.discoveredArtifactIds,
+            Is.EquivalentTo(new[] { "artifact_chineselantern" }));
         Assert.That(snapshot.playTimeSeconds, Is.EqualTo(900d));
     }
 
@@ -99,6 +102,11 @@ public sealed class OfficialChapterAnalyticsTests
             playTimeSeconds = 900d,
             artifactsUnlocked = 15,
             artifactsAvailable = 25,
+            hasArtifactDiscoveryDetails = true,
+            discoveredArtifactIds = new System.Collections.Generic.List<string>
+            {
+                "artifact_chineselantern"
+            },
             missionConversationLinesViewed = 10,
             missionConversationLinesSkipped = 2
         };

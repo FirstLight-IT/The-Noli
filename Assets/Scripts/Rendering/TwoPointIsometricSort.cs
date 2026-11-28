@@ -10,15 +10,19 @@ public class TwoPointIsometricSort : MonoBehaviour, IIsometricSortable
     [SerializeField] private Vector2 lineEnd = new(1f, 0f);
     [SerializeField] private bool negativeSideBehind = true;
     [SerializeField] private int orderOffset;
+    [Tooltip("Moves the complete sorting boundary up or down without changing its width or angle.")]
+    [SerializeField, Range(-10f, 10f)] private float sortPointYOffset;
 
     public MonoBehaviour SortBehaviour => this;
     public SpriteRenderer SortRenderer => spriteRenderer;
     public Vector2 SortAnchor => (WorldLineStart + WorldLineEnd) * 0.5f;
     public int NaturalSortOrder => orderOffset - Mathf.RoundToInt(SortAnchor.y * 10f);
+    public int SortOrderSpan => 1;
     public bool DefinesSortBoundary => true;
 
-    private Vector2 WorldLineStart => transform.TransformPoint(lineStart);
-    private Vector2 WorldLineEnd => transform.TransformPoint(lineEnd);
+    private Vector2 SortPointOffset => Vector2.up * sortPointYOffset;
+    private Vector2 WorldLineStart => (Vector2)transform.TransformPoint(lineStart) + SortPointOffset;
+    private Vector2 WorldLineEnd => (Vector2)transform.TransformPoint(lineEnd) + SortPointOffset;
 
     private void OnEnable() => IsometricSortingSystem.Register(this);
 
@@ -26,7 +30,7 @@ public class TwoPointIsometricSort : MonoBehaviour, IIsometricSortable
 
     private void LateUpdate() => IsometricSortingSystem.SortAll();
 
-    private void OnValidate() => IsometricSortingSystem.SortAll(true);
+    private void OnValidate() => IsometricSortingSystem.RequestSort();
 
     public bool TryGetOtherInFront(Vector2 otherAnchor, out bool otherIsInFront)
     {
@@ -51,8 +55,9 @@ public class TwoPointIsometricSort : MonoBehaviour, IIsometricSortable
             float positionAlongX = referenceDirection.x / lineDirection.x;
             if (positionAlongX < 0f || positionAlongX > 1f)
             {
-                otherIsInFront = false;
-                return false;
+                Vector2 nearestEnd = positionAlongX < 0f ? worldStart : worldEnd;
+                otherIsInFront = otherAnchor.y < nearestEnd.y;
+                return true;
             }
         }
         else
@@ -60,8 +65,9 @@ public class TwoPointIsometricSort : MonoBehaviour, IIsometricSortable
             float positionAlongY = referenceDirection.y / lineDirection.y;
             if (positionAlongY < 0f || positionAlongY > 1f)
             {
-                otherIsInFront = false;
-                return false;
+                Vector2 nearestEnd = positionAlongY < 0f ? worldStart : worldEnd;
+                otherIsInFront = otherAnchor.y < nearestEnd.y;
+                return true;
             }
         }
 
@@ -74,12 +80,13 @@ public class TwoPointIsometricSort : MonoBehaviour, IIsometricSortable
 
     private void OnDrawGizmosSelected()
     {
-        Vector3 worldStart = transform.TransformPoint(lineStart);
-        Vector3 worldEnd = transform.TransformPoint(lineEnd);
+        Vector3 worldStart = WorldLineStart;
+        Vector3 worldEnd = WorldLineEnd;
 
         Gizmos.color = Color.cyan;
         Gizmos.DrawLine(worldStart, worldEnd);
         Gizmos.DrawSphere(worldStart, 0.08f);
         Gizmos.DrawSphere(worldEnd, 0.08f);
+
     }
 }

@@ -7,8 +7,14 @@ public interface IIsometricSortable
     SpriteRenderer SortRenderer { get; }
     Vector2 SortAnchor { get; }
     int NaturalSortOrder { get; }
+    int SortOrderSpan { get; }
     bool DefinesSortBoundary { get; }
     bool TryGetOtherInFront(Vector2 otherAnchor, out bool otherIsInFront);
+}
+
+public interface IIsometricSortSeparator
+{
+    bool TryClassifyAnchor(Vector2 anchor, out bool isInFront);
 }
 
 public static class IsometricSortingSystem
@@ -20,13 +26,21 @@ public static class IsometricSortingSystem
     public static void Register(IIsometricSortable participant)
     {
         Participants.Add(participant);
-        SortAll(true);
+        RequestSort();
     }
 
     public static void Unregister(IIsometricSortable participant)
     {
         Participants.Remove(participant);
-        SortAll(true);
+        RequestSort();
+    }
+
+    public static void RequestSort()
+    {
+        // OnEnable and OnValidate can run many times while a scene is being
+        // integrated. Let the existing LateUpdate pass sort all participants
+        // together instead of rebuilding the complete graph for every object.
+        lastSortedFrame = -1;
     }
 
     public static void SortAll(bool force = false)
@@ -112,17 +126,70 @@ public static class IsometricSortingSystem
             }
         }
 
-        int previousOrder = int.MinValue;
+        ApplySeparatorPartitions(nodes, backToFront);
+
+        int previousMaximumOrder = int.MinValue;
         foreach (int nodeIndex in backToFront)
         {
             IIsometricSortable participant = nodes[nodeIndex];
             int naturalOrder = participant.NaturalSortOrder;
-            int assignedOrder = previousOrder == int.MinValue
+            int assignedOrder = previousMaximumOrder == int.MinValue
                 ? naturalOrder
-                : Mathf.Max(naturalOrder, previousOrder + 1);
+                : Mathf.Max(naturalOrder, previousMaximumOrder + 1);
 
             participant.SortRenderer.sortingOrder = assignedOrder;
-            previousOrder = assignedOrder;
+            previousMaximumOrder = assignedOrder + Mathf.Max(1, participant.SortOrderSpan) - 1;
+        }
+    }
+
+    private static void ApplySeparatorPartitions(
+        List<IIsometricSortable> nodes,
+        List<int> backToFront)
+    {
+        for (int separatorIndex = 0; separatorIndex < nodes.Count; separatorIndex++)
+        {
+            if (nodes[separatorIndex] is not IIsometricSortSeparator separator)
+            {
+                continue;
+            }
+
+            List<int> affectedPositions = new();
+            List<int> behind = new();
+            List<int> inFront = new();
+
+            for (int position = 0; position < backToFront.Count; position++)
+            {
+                int nodeIndex = backToFront[position];
+                if (nodeIndex == separatorIndex)
+                {
+                    affectedPositions.Add(position);
+                    continue;
+                }
+
+                if (!separator.TryClassifyAnchor(
+                        nodes[nodeIndex].SortAnchor,
+                        out bool isInFront))
+                {
+                    continue;
+                }
+
+                affectedPositions.Add(position);
+                (isInFront ? inFront : behind).Add(nodeIndex);
+            }
+
+            if (affectedPositions.Count <= 1)
+            {
+                continue;
+            }
+
+            int writeIndex = 0;
+            foreach (int nodeIndex in behind)
+                backToFront[affectedPositions[writeIndex++]] = nodeIndex;
+
+            backToFront[affectedPositions[writeIndex++]] = separatorIndex;
+
+            foreach (int nodeIndex in inFront)
+                backToFront[affectedPositions[writeIndex++]] = nodeIndex;
         }
     }
 

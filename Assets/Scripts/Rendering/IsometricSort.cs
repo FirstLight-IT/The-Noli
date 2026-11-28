@@ -14,12 +14,15 @@ public class IsometricSort : MonoBehaviour, IIsometricSortable
     public SpriteRenderer SortRenderer => spriteRenderer;
     public Vector2 SortAnchor => (Vector2)transform.position + Vector2.up * sortPointYOffset;
     public int NaturalSortOrder => orderOffset - Mathf.RoundToInt(SortAnchor.y * unitsPerLayer);
+    public int SortOrderSpan => TryGetComponent(out SittableChair chair)
+        ? chair.SortOrderSpan
+        : 1;
     public bool DefinesSortBoundary => false;
 
     private void Reset()
     {
         spriteRenderer = GetComponentInChildren<SpriteRenderer>();
-        IsometricSortingSystem.SortAll(true);
+        IsometricSortingSystem.RequestSort();
     }
 
     private void OnEnable() => IsometricSortingSystem.Register(this);
@@ -28,7 +31,7 @@ public class IsometricSort : MonoBehaviour, IIsometricSortable
 
     private void LateUpdate() => IsometricSortingSystem.SortAll();
 
-    private void OnValidate() => IsometricSortingSystem.SortAll(true);
+    private void OnValidate() => IsometricSortingSystem.RequestSort();
 
     public bool TryGetOtherInFront(Vector2 otherAnchor, out bool otherIsInFront)
     {

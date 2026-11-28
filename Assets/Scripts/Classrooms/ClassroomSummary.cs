@@ -91,7 +91,7 @@ public sealed class ClassroomAccessResponse
 [Serializable]
 public sealed class ClassroomProgressSubmission
 {
-    public int schemaVersion = 2;
+    public int schemaVersion = 3;
     public string roomId = string.Empty;
     public string accountId = string.Empty;
     public string playthroughId = string.Empty;
@@ -111,6 +111,8 @@ public sealed class ClassroomChapterAnalyticsSubmission
     public double engagementRatePercent;
     public double dialogueSkipRatePercent;
     public double artifactDiscoveryRatePercent;
+    public bool hasArtifactDiscoveryDetails;
+    public List<string> discoveredArtifactIds = new();
     public double playTimeSeconds;
 }
 
@@ -134,7 +136,18 @@ public sealed class ClassroomChapterAnalyticsAggregate
     public double averageQuizScoreRatePercent;
     public double averageDialogueSkipRatePercent;
     public double averageArtifactDiscoveryRatePercent;
+    public int artifactDetailParticipantCount;
+    public List<ArtifactDiscoveryAggregate> artifacts = new();
     public double averagePlayTimeSeconds;
+}
+
+[Serializable]
+public sealed class ArtifactDiscoveryAggregate
+{
+    public string artifactId = string.Empty;
+    public int discoveryCount;
+    public int participantCount;
+    public double discoveryRatePercent;
 }
 
 [Serializable]

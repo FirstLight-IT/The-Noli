@@ -66,6 +66,9 @@ public static class ClassroomProgressSyncService
                     official.dialogueSkipRatePercent, 0d, 100d),
                 artifactDiscoveryRatePercent = Math.Clamp(
                     official.artifactDiscoveryRatePercent, 0d, 100d),
+                hasArtifactDiscoveryDetails = official.hasArtifactDiscoveryDetails,
+                discoveredArtifactIds = new List<string>(
+                    official.discoveredArtifactIds ?? new List<string>()),
                 playTimeSeconds = Math.Max(0d, official.playTimeSeconds)
             });
         }

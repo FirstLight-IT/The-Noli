@@ -26,6 +26,11 @@ public sealed class ClassroomAnalyticsSubmissionTests
                         engagementRatePercent = 73d,
                         dialogueSkipRatePercent = 20d,
                         artifactDiscoveryRatePercent = 60d,
+                        hasArtifactDiscoveryDetails = true,
+                        discoveredArtifactIds = new List<string>
+                        {
+                            "artifact_chineselantern"
+                        },
                         playTimeSeconds = 300d
                     }
                 },
@@ -50,9 +55,12 @@ public sealed class ClassroomAnalyticsSubmissionTests
                 null,
                 new object[] { "room_1", saveData });
 
-        Assert.That(submission.schemaVersion, Is.EqualTo(2));
+        Assert.That(submission.schemaVersion, Is.EqualTo(3));
         Assert.That(submission.chapters, Has.Count.EqualTo(1));
         Assert.That(submission.chapters[0].chapterId, Is.EqualTo("chapter_1"));
         Assert.That(submission.chapters[0].engagementRatePercent, Is.EqualTo(73d));
+        Assert.That(submission.chapters[0].hasArtifactDiscoveryDetails, Is.True);
+        Assert.That(submission.chapters[0].discoveredArtifactIds,
+            Is.EquivalentTo(new[] { "artifact_chineselantern" }));
     }
 }

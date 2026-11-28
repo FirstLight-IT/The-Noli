@@ -42,7 +42,6 @@ public sealed class KeepingComposureMinigame : MonoBehaviour
     [Header("Events")]
     [SerializeField] private UnityEvent onGameCompleted;
     [SerializeField] private UnityEvent onGameFailed;
-    [SerializeField, Min(0f)] private float transitionReturnDelaySeconds = 1.25f;
 
     private static readonly string[] EnglishProvocations =
     {
@@ -74,7 +73,7 @@ public sealed class KeepingComposureMinigame : MonoBehaviour
     private bool gameEnded;
     private bool isConfigured;
     private bool usesFilipino;
-    private Coroutine pendingTransitionReturn;
+    private bool waitingForStart;
 
     public float Composure => composure;
     public bool IsComplete { get; private set; }
@@ -96,14 +95,33 @@ public sealed class KeepingComposureMinigame : MonoBehaviour
         random = new System.Random();
     }
 
-    private void Start() => RestartGame();
+    private void Start() => ShowStartPrompt();
 
     private void OnDisable() => pointerHeld = false;
 
     private void Update()
     {
-        if (!isConfigured || gameEnded)
+        if (!isConfigured)
             return;
+
+        if (waitingForStart)
+        {
+            if (WasEPressed())
+                RestartGame();
+            return;
+        }
+
+        if (gameEnded)
+        {
+            if (WasEPressed())
+            {
+                if (IsComplete)
+                    ReturnToConversation();
+                else
+                    RestartGame();
+            }
+            return;
+        }
 
         float deltaTime = Time.unscaledDeltaTime;
         MoveComposureZone(IsRiseInputHeld(), deltaTime);
@@ -117,12 +135,13 @@ public sealed class KeepingComposureMinigame : MonoBehaviour
         if (!isConfigured)
             return;
 
-        if (pendingTransitionReturn != null)
+        if (gameEnded && IsComplete)
         {
-            StopCoroutine(pendingTransitionReturn);
-            pendingTransitionReturn = null;
+            ReturnToConversation();
+            return;
         }
 
+        waitingForStart = false;
         usesFilipino = string.Equals(GameLanguage.CurrentCode, "fil", System.StringComparison.OrdinalIgnoreCase);
         composure = startingComposure;
         composureVelocity = 0f;
@@ -301,24 +320,59 @@ public sealed class KeepingComposureMinigame : MonoBehaviour
                 : (usesFilipino ? "NANAIG ANG GALIT" : "COMPOSURE LOST");
         if (resultBodyText != null)
             resultBodyText.text = succeeded
-                ? (usesFilipino ? "Hindi ka napadala sa pang-uudyok ni Padre Damaso." : "You refused to give Fray Damaso the reaction he wanted.")
-                : (usesFilipino ? "Nakuha ni Padre Damaso ang reaksiyong nais niya." : "Fray Damaso's provocation broke through your restraint.");
+                ? (usesFilipino
+                    ? "Binabati kita! Hindi ka napadala sa pang-uudyok ni Padre Damaso.\n\nPindutin ang E o RETURN upang magpatuloy."
+                    : "Congratulations! You refused to give Fray Damaso the reaction he wanted.\n\nPress E or RETURN to continue.")
+                : (usesFilipino
+                    ? "Nakuha ni Padre Damaso ang reaksiyong nais niya.\n\nPindutin ang E o TRY AGAIN upang subukan muli."
+                    : "Fray Damaso's provocation broke through your restraint.\n\nPress E or TRY AGAIN to retry.");
+        SetActionButtonLabel(succeeded ? "RETURN" : "TRY AGAIN");
 
         if (succeeded)
         {
             onGameCompleted?.Invoke();
-            pendingTransitionReturn = StartCoroutine(ReturnToConversationAfterDelay());
         }
         else
             onGameFailed?.Invoke();
     }
 
-    private System.Collections.IEnumerator ReturnToConversationAfterDelay()
+    private void ShowStartPrompt()
     {
-        if (transitionReturnDelaySeconds > 0f)
-            yield return new WaitForSecondsRealtime(transitionReturnDelaySeconds);
+        usesFilipino = string.Equals(GameLanguage.CurrentCode, "fil", System.StringComparison.OrdinalIgnoreCase);
+        waitingForStart = true;
+        gameEnded = false;
+        IsComplete = false;
+        if (resultPanel != null)
+            resultPanel.SetActive(true);
+        if (resultTitleText != null)
+            resultTitleText.text = usesFilipino ? "PANATILIHIN ANG HINAHON" : "KEEPING COMPOSURE";
+        if (resultBodyText != null)
+            resultBodyText.text = usesFilipino
+                ? "Panatilihin ang tukso sa loob ng iyong kontrol.\n\nPindutin ang E o START upang magsimula."
+                : "Keep the bait inside your control.\n\nPress E or START to begin.";
+        SetActionButtonLabel("START");
+    }
 
+    private void ReturnToConversation()
+    {
         MinigameTransitionController.TryComplete(gameObject.scene.name);
-        pendingTransitionReturn = null;
+    }
+
+    private void SetActionButtonLabel(string label)
+    {
+        if (resultPanel == null)
+            return;
+        Button actionButton = resultPanel.GetComponentInChildren<Button>(true);
+        TMP_Text buttonLabel = actionButton != null
+            ? actionButton.GetComponentInChildren<TMP_Text>(true)
+            : null;
+        if (buttonLabel != null)
+            buttonLabel.text = label;
+    }
+
+    private static bool WasEPressed()
+    {
+        Keyboard keyboard = Keyboard.current;
+        return keyboard != null && keyboard.eKey.wasPressedThisFrame;
     }
 }

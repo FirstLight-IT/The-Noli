@@ -125,7 +125,6 @@ public static class KeepingComposureSceneBuilder
         Set(serializedGame, "resultPanel", resultPanel);
         Set(serializedGame, "resultTitleText", resultTitle);
         Set(serializedGame, "resultBodyText", resultBody);
-        serializedGame.FindProperty("transitionReturnDelaySeconds").floatValue = 1.25f;
         serializedGame.ApplyModifiedPropertiesWithoutUndo();
 
         EditorSceneManager.SaveScene(scene, ScenePath);
@@ -259,7 +258,7 @@ public static class KeepingComposureSceneBuilder
         resultBody = CreateText(card.transform, "Result Body",
             "You refused to give Fray Damaso the reaction he wanted.", 24, FontStyles.Normal,
             new Vector2(0.5f, 0.50f), new Vector2(0.5f, 0.50f), new Vector2(620f, 110f));
-        playAgain = CreateButton(card.transform, "Play Again Button", "TRY AGAIN",
+        playAgain = CreateButton(card.transform, "Primary Action Button", "START",
             new Vector2(0.5f, 0.22f), new Vector2(330f, 76f), new Color(0.24f, 0.48f, 0.40f));
         UnityEventTools.AddPersistentListener(playAgain.onClick, game.RestartGame);
         return overlay;

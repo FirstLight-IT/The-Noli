@@ -9,6 +9,10 @@ public sealed class TeacherClassroomDashboardController : MonoBehaviour
 {
     private const string MainMenuSceneName = "MainMenu";
     private const int StudentsPerPage = 12;
+    private static readonly Color UploadedStudentColor =
+        new(0.953f, 0.420f, 0.404f, 1f);
+    private static readonly Color PendingStudentColor =
+        new(0.92f, 0.92f, 0.92f, 1f);
     private static readonly string[] DashboardChapterIds =
     {
         "chapter_1",
@@ -19,8 +23,8 @@ public sealed class TeacherClassroomDashboardController : MonoBehaviour
     [Header("Dashboard Hierarchy")]
     [SerializeField] private GameObject dashboardRoot;
     [SerializeField] private TMP_Text titleText;
-    [SerializeField] private TMP_Text summaryText;
-    [SerializeField] private TMP_Text statusText;
+    [SerializeField] private TMP_Text classroomSummaryText;
+    [SerializeField] private TMP_Text studentSummaryText;
     [SerializeField] private Transform studentCardsRoot;
     [SerializeField] private TMP_Text studentPageText;
     [SerializeField] private Button previousStudentsButton;
@@ -31,12 +35,16 @@ public sealed class TeacherClassroomDashboardController : MonoBehaviour
     [SerializeField] private AnalyticsMetricBarView quizMetric;
     [SerializeField] private AnalyticsMetricBarView dialogueMetric;
     [SerializeField] private AnalyticsMetricBarView artifactMetric;
+    [SerializeField] private TextAsset artifactCatalogJson;
+    [SerializeField] private Button artifactDetailsButton;
+    [SerializeField] private ArtifactDiscoveryDetailsOverlay artifactDetailsOverlay;
     [SerializeField] private Button refreshButton;
     [SerializeField] private Button backButton;
 
     private ClassroomDashboardResponse dashboardData;
     private int studentPage;
     private bool isBusy;
+    private ClassroomChapterAnalyticsAggregate selectedAnalyticsChapter;
 
     private void Awake()
     {
@@ -45,6 +53,7 @@ public sealed class TeacherClassroomDashboardController : MonoBehaviour
         previousStudentsButton?.onClick.AddListener(ShowPreviousStudents);
         nextStudentsButton?.onClick.AddListener(ShowNextStudents);
         chapterDropdown?.onValueChanged.AddListener(RenderChapter);
+        ConfigureArtifactDiscoveryDetails();
         dashboardRoot?.SetActive(true);
         SetInteractable(false);
     }
@@ -74,6 +83,7 @@ public sealed class TeacherClassroomDashboardController : MonoBehaviour
         previousStudentsButton?.onClick.RemoveListener(ShowPreviousStudents);
         nextStudentsButton?.onClick.RemoveListener(ShowNextStudents);
         chapterDropdown?.onValueChanged.RemoveListener(RenderChapter);
+        artifactDetailsButton?.onClick.RemoveListener(OpenArtifactDiscoveryDetails);
     }
 
     private async void RefreshDashboard()
@@ -86,7 +96,7 @@ public sealed class TeacherClassroomDashboardController : MonoBehaviour
     {
         isBusy = true;
         SetInteractable(false);
-        SetText(statusText, "Loading classroom dashboard...");
+        RenderStudentSummary("Loading classroom dashboard...");
 
         ClassroomDashboardResponse response = await ClassroomService.GetDashboardAsync(
             TeacherClassroomDashboardLaunchContext.RoomId);
@@ -95,18 +105,21 @@ public sealed class TeacherClassroomDashboardController : MonoBehaviour
         SetInteractable(true);
         if (response == null || !response.success)
         {
-            SetText(statusText,
-                response?.error ?? "The classroom dashboard could not be loaded.");
+            string error = response?.error;
+            RenderStudentSummary(string.IsNullOrWhiteSpace(error) || error.Length > 110
+                ? "The classroom dashboard could not be loaded. Try Refresh."
+                : error);
             return;
         }
 
         response.members ??= new List<ClassroomDashboardMember>();
         response.chapters ??= new List<ClassroomChapterAnalyticsAggregate>();
+        foreach (ClassroomChapterAnalyticsAggregate chapter in response.chapters)
+            chapter.artifacts ??= new List<ArtifactDiscoveryAggregate>();
         dashboardData = response;
         int pageCount = Mathf.Max(1, Mathf.CeilToInt(
             response.members.Count / (float)StudentsPerPage));
         studentPage = Mathf.Clamp(studentPage, 0, pageCount - 1);
-        SetText(statusText, string.Empty);
         RenderDashboard();
     }
 
@@ -128,19 +141,28 @@ public sealed class TeacherClassroomDashboardController : MonoBehaviour
             roomName = "Classroom";
         SetText(titleText, $"{roomName} Dashboard");
 
-        int totalStudents = dashboardData?.members?.Count ?? 0;
-        int uploadedStudents = dashboardData?.participantCount ?? 0;
         string joinCode = dashboardData?.joinCode;
         if (string.IsNullOrWhiteSpace(joinCode))
             joinCode = TeacherClassroomDashboardLaunchContext.JoinCode;
         string roomStatus = dashboardData?.status;
         if (string.IsNullOrWhiteSpace(roomStatus))
             roomStatus = TeacherClassroomDashboardLaunchContext.RoomStatus;
-        SetText(summaryText,
-            $"Join code: {joinCode}     Status: {roomStatus}     " +
-            $"Students: {totalStudents}     Analytics uploaded: {uploadedStudents}");
+        SetText(classroomSummaryText,
+            $"Join code: {(string.IsNullOrWhiteSpace(joinCode) ? "-" : joinCode)}\n" +
+            $"Status: {(string.IsNullOrWhiteSpace(roomStatus) ? "-" : roomStatus)}");
+        RenderStudentSummary();
 
         RenderChapter(chapterDropdown != null ? chapterDropdown.value : 0);
+    }
+
+    private void RenderStudentSummary(string message = null)
+    {
+        string totalStudents = dashboardData?.members?.Count.ToString() ?? "-";
+        string uploadedStudents = dashboardData?.participantCount.ToString() ?? "-";
+        string summary = $"Students: {totalStudents}\nAnalytics uploaded: {uploadedStudents}";
+        if (!string.IsNullOrWhiteSpace(message))
+            summary += "\n" + message;
+        SetText(studentSummaryText, summary);
     }
 
     private void RenderStudentCards()
@@ -170,8 +192,8 @@ public sealed class TeacherClassroomDashboardController : MonoBehaviour
             if (background != null)
             {
                 background.color = uploadedSelectedChapter
-                    ? new Color(0.20f, 0.42f, 0.32f, 1f)
-                    : new Color(0.18f, 0.32f, 0.42f, 1f);
+                    ? UploadedStudentColor
+                    : PendingStudentColor;
             }
 
             Button button = card.GetComponent<Button>();
@@ -231,6 +253,7 @@ public sealed class TeacherClassroomDashboardController : MonoBehaviour
         RenderStudentCards();
         if (dashboardData == null)
         {
+            selectedAnalyticsChapter = null;
             SetText(analyticsOverviewText,
                 "Load the dashboard to view classroom analytics.");
             SetMetricsVisible(false);
@@ -242,24 +265,24 @@ public sealed class TeacherClassroomDashboardController : MonoBehaviour
         ClassroomChapterAnalyticsAggregate chapter = dashboardData.chapters.Find(candidate =>
             string.Equals(candidate.chapterId, chapterId,
                 System.StringComparison.OrdinalIgnoreCase));
+        selectedAnalyticsChapter = chapter;
+        string playtime = chapter == null
+            ? "Unavailable"
+            : FormatPlaytime(chapter.averagePlayTimeSeconds);
+        string overview =
+            $"Unique uploads: {dashboardData.participantCount} of {dashboardData.members.Count} students\n" +
+            $"{FormatChapterLabel(chapterId).ToUpperInvariant()} AVERAGE RESULTS\n" +
+            $"Chapter participants: {chapter?.participantCount ?? 0}\n" +
+            $"Average playtime: {playtime}";
         if (chapter == null)
         {
             SetText(analyticsOverviewText,
-                $"UNIQUE UPLOADS\n{dashboardData.participantCount} of " +
-                $"{dashboardData.members.Count} students\n\n" +
-                $"{FormatChapterLabel(chapterId).ToUpperInvariant()} AVERAGE RESULTS\n" +
-                "Chapter participants: 0\nAverage playtime: —\n\n" +
-                "No completed chapter analytics have been uploaded yet.");
+                overview + "\nNo completed chapter analytics have been uploaded yet.");
             SetMetricsVisible(false);
             return;
         }
 
-        SetText(analyticsOverviewText,
-            $"UNIQUE UPLOADS\n{dashboardData.participantCount} of " +
-            $"{dashboardData.members.Count} students\n\n" +
-            $"{FormatChapterLabel(chapter.chapterId).ToUpperInvariant()} AVERAGE RESULTS\n" +
-            $"Chapter participants: {chapter.participantCount}\n" +
-            $"Average playtime: {FormatPlaytime(chapter.averagePlayTimeSeconds)}");
+        SetText(analyticsOverviewText, overview);
 
         SetMetricsVisible(true);
         engagementMetric.SetValue("Engagement", chapter.averageEngagementRatePercent);
@@ -269,7 +292,32 @@ public sealed class TeacherClassroomDashboardController : MonoBehaviour
             100d - chapter.averageDialogueSkipRatePercent,
             $"Skip rate: {chapter.averageDialogueSkipRatePercent:0.0}%");
         artifactMetric.SetValue(
-            "Artifact Discovery", chapter.averageArtifactDiscoveryRatePercent);
+            "Artifact Discovery",
+            chapter.averageArtifactDiscoveryRatePercent,
+            chapter.artifactDetailParticipantCount > 0
+                ? $"Select for individual rates\n{chapter.artifactDetailParticipantCount} detailed uploads"
+                : "Select for individual rates\nNo detailed uploads yet");
+    }
+
+    private void ConfigureArtifactDiscoveryDetails()
+    {
+        if (artifactDetailsButton == null || artifactDetailsOverlay == null)
+            return;
+
+        artifactDetailsButton.onClick.AddListener(OpenArtifactDiscoveryDetails);
+        artifactDetailsOverlay.Hide();
+    }
+
+    private void OpenArtifactDiscoveryDetails()
+    {
+        if (selectedAnalyticsChapter == null || artifactDetailsOverlay == null)
+            return;
+
+        artifactDetailsOverlay.Show(
+            FormatChapterLabel(selectedAnalyticsChapter.chapterId),
+            artifactCatalogJson,
+            selectedAnalyticsChapter.artifacts,
+            selectedAnalyticsChapter.artifactDetailParticipantCount);
     }
 
     private bool HasUploadedSelectedChapter(ClassroomDashboardMember member)
@@ -305,6 +353,8 @@ public sealed class TeacherClassroomDashboardController : MonoBehaviour
             previousStudentsButton.interactable = interactable;
         if (nextStudentsButton != null)
             nextStudentsButton.interactable = interactable;
+        if (artifactDetailsButton != null)
+            artifactDetailsButton.interactable = interactable;
     }
 
     private static void SetText(TMP_Text target, string value)

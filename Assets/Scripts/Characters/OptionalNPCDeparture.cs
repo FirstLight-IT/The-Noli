@@ -25,7 +25,7 @@ public class OptionalNPCDeparture : MonoBehaviour
 
     private void OnEnable()
     {
-        NPC.OnNPCInteracted += HandleNPCInteracted;
+        DialogueController.OnNPCInteractionDialogueFinished += HandleNPCDialogueFinished;
         fixedRoute.RouteCompleted += HandleRouteCompleted;
     }
 
@@ -39,11 +39,11 @@ public class OptionalNPCDeparture : MonoBehaviour
 
     private void OnDisable()
     {
-        NPC.OnNPCInteracted -= HandleNPCInteracted;
+        DialogueController.OnNPCInteractionDialogueFinished -= HandleNPCDialogueFinished;
         fixedRoute.RouteCompleted -= HandleRouteCompleted;
     }
 
-    private void HandleNPCInteracted(NPCInfoSO interactedNPC)
+    private void HandleNPCDialogueFinished(NPCInfoSO interactedNPC)
     {
         if (departureStarted || interactedNPC == null || interactedNPC.NpcID != npc.NpcID)
             return;

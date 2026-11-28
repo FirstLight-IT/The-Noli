@@ -26,6 +26,18 @@ public sealed class ArtifactLanguageContent
     public string[] hintDialogueLines = Array.Empty<string>();
 }
 
+public sealed class ArtifactCatalogDisplayEntry
+{
+    public string ArtifactId { get; }
+    public string DisplayName { get; }
+
+    public ArtifactCatalogDisplayEntry(string artifactId, string displayName)
+    {
+        ArtifactId = artifactId ?? string.Empty;
+        DisplayName = displayName ?? string.Empty;
+    }
+}
+
 public static class ArtifactJson
 {
     private static readonly Dictionary<TextAsset, ArtifactDatabase> Cache = new();
@@ -46,6 +58,43 @@ public static class ArtifactJson
     {
         ArtifactDatabase database = Load(asset);
         return database?.artifacts?.Count ?? 0;
+    }
+
+    public static List<ArtifactCatalogDisplayEntry> GetDisplayEntries(
+        TextAsset asset,
+        string languageCode)
+    {
+        ArtifactDatabase database = Load(asset);
+        List<ArtifactCatalogDisplayEntry> result = new();
+        if (database?.artifacts == null)
+            return result;
+
+        foreach (ArtifactJsonEntry entry in database.artifacts)
+        {
+            if (entry == null || string.IsNullOrWhiteSpace(entry.artifactId) ||
+                entry.languages == null)
+                continue;
+
+            ArtifactLanguageContent requested = Find(entry, languageCode);
+            ArtifactLanguageContent fallback = Find(entry, database.defaultLanguageCode);
+            ArtifactLanguageContent content = Usable(requested)
+                ? requested
+                : Usable(fallback)
+                    ? fallback
+                    : entry.languages?.Find(Usable);
+            if (!Usable(content))
+                continue;
+
+            result.Add(new ArtifactCatalogDisplayEntry(
+                entry.artifactId.Trim().ToLowerInvariant(),
+                content.displayName.Trim()));
+        }
+
+        result.Sort((left, right) => string.Compare(
+            left.DisplayName,
+            right.DisplayName,
+            StringComparison.CurrentCultureIgnoreCase));
+        return result;
     }
 
     public static string[] ResolveHintDialogueLines(

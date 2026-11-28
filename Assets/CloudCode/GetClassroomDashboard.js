@@ -2,7 +2,7 @@ const { DataApi } = require("@unity-services/cloud-save-1.4");
 
 const PROFILE_KEY = "account_profile";
 const ROOM_KEY = "room";
-const EXPECTED_SCHEMA_VERSION = 2;
+const SUPPORTED_SCHEMA_VERSIONS = new Set([2, 3]);
 const MAX_MEMBERS = 50;
 
 module.exports = async ({ params, context }) => {
@@ -89,6 +89,18 @@ module.exports = async ({ params, context }) => {
       averageArtifactDiscoveryRatePercent: average(
         totals.artifactDiscoveryTotal, totals.participantCount
       ),
+      artifactDetailParticipantCount: totals.artifactDetailParticipantCount,
+      artifacts: Array.from(totals.artifactDiscoveryCounts.entries())
+        .map(([artifactId, discoveryCount]) => ({
+          artifactId,
+          discoveryCount,
+          participantCount: totals.artifactDetailParticipantCount,
+          discoveryRatePercent: average(
+            discoveryCount * 100,
+            totals.artifactDetailParticipantCount
+          )
+        }))
+        .sort((left, right) => left.artifactId.localeCompare(right.artifactId)),
       averagePlayTimeSeconds: average(
         totals.playTimeTotal, totals.participantCount
       )
@@ -110,7 +122,7 @@ module.exports = async ({ params, context }) => {
 
 function isValidProgress(progress, roomId, accountId) {
   return progress &&
-    progress.schemaVersion === EXPECTED_SCHEMA_VERSION &&
+    SUPPORTED_SCHEMA_VERSIONS.has(progress.schemaVersion) &&
     clean(progress.roomId) === roomId &&
     clean(progress.accountId) === accountId &&
     Array.isArray(progress.chapters);
@@ -132,6 +144,8 @@ function addChapter(chapterTotals, chapter) {
       quizTotal: 0,
       dialogueSkipTotal: 0,
       artifactDiscoveryTotal: 0,
+      artifactDetailParticipantCount: 0,
+      artifactDiscoveryCounts: new Map(),
       playTimeTotal: 0
     };
     chapterTotals.set(chapterId, totals);
@@ -143,6 +157,19 @@ function addChapter(chapterTotals, chapter) {
   totals.artifactDiscoveryTotal += safeNumber(
     chapter.artifactDiscoveryRatePercent
   );
+  if (chapter.hasArtifactDiscoveryDetails === true &&
+      Array.isArray(chapter.discoveredArtifactIds)) {
+    totals.artifactDetailParticipantCount++;
+    const discoveredIds = new Set(
+      chapter.discoveredArtifactIds.map(normalizeArtifactId).filter(Boolean)
+    );
+    for (const artifactId of discoveredIds) {
+      totals.artifactDiscoveryCounts.set(
+        artifactId,
+        (totals.artifactDiscoveryCounts.get(artifactId) || 0) + 1
+      );
+    }
+  }
   totals.playTimeTotal += safeNumber(chapter.playTimeSeconds);
 }
 
@@ -151,6 +178,10 @@ function safeNumber(value) {
 }
 function average(total, count) { return count > 0 ? total / count : 0; }
 function clean(value) { return typeof value === "string" ? value.trim() : ""; }
+function normalizeArtifactId(value) {
+  const artifactId = clean(value).toLowerCase();
+  return /^[a-z0-9_-]{1,64}$/.test(artifactId) ? artifactId : "";
+}
 function roomEntityId(roomId) { return `classroom_${roomId}`; }
 function progressKey(roomId) { return `classroom_progress_${roomId}`; }
 

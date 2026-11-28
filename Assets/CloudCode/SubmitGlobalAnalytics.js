@@ -3,8 +3,9 @@ const { DataApi } = require("@unity-services/cloud-save-1.4");
 const PROFILE_KEY = "account_profile";
 const SUBMISSION_KEY = "global_analytics_submission";
 const SUBMISSION_STATUS_KEY = "global_analytics_submission_status";
-const EXPECTED_SCHEMA_VERSION = 1;
+const EXPECTED_SCHEMA_VERSION = 2;
 const MAX_CHAPTERS = 20;
+const MAX_ARTIFACTS_PER_CHAPTER = 500;
 
 module.exports = async ({ params, context, logger }) => {
   const incoming = parseSubmission(params.submissionJson);
@@ -47,18 +48,24 @@ module.exports = async ({ params, context, logger }) => {
     submission.chapters = Array.isArray(submission.chapters)
       ? submission.chapters
       : [];
-    const acceptedChapterIds = new Set(
-      submission.chapters.map((chapter) => chapter.chapterId)
+    const acceptedChaptersById = new Map(
+      submission.chapters.map((chapter) => [chapter.chapterId, chapter])
     );
 
     for (const chapter of incoming.chapters) {
-      if (!acceptedChapterIds.has(chapter.chapterId)) {
+      const acceptedChapter = acceptedChaptersById.get(chapter.chapterId);
+      if (!acceptedChapter) {
         submission.chapters.push(chapter);
-        acceptedChapterIds.add(chapter.chapterId);
+        acceptedChaptersById.set(chapter.chapterId, chapter);
         newlyAcceptedChapters++;
+      } else if (chapter.hasArtifactDiscoveryDetails === true &&
+                 acceptedChapter.hasArtifactDiscoveryDetails !== true) {
+        acceptedChapter.hasArtifactDiscoveryDetails = true;
+        acceptedChapter.discoveredArtifactIds = chapter.discoveredArtifactIds;
       }
     }
 
+    submission.schemaVersion = EXPECTED_SCHEMA_VERSION;
     submission.lastUpdatedAtUtc = new Date().toISOString();
   } else {
     const now = new Date().toISOString();
@@ -173,9 +180,39 @@ function validateChapter(chapter) {
   requireRate(chapter.dialogueSkipRatePercent, "dialogue skip", chapter.chapterId);
   requireRate(chapter.artifactDiscoveryRatePercent, "artifact discovery", chapter.chapterId);
 
+  validateArtifactDetails(chapter);
+
   if (!Number.isFinite(chapter.playTimeSeconds) || chapter.playTimeSeconds < 0) {
     throw new Error(`Chapter '${chapter.chapterId}' has invalid playtime.`);
   }
+}
+
+function validateArtifactDetails(chapter) {
+  if (chapter.hasArtifactDiscoveryDetails !== true) {
+    if (chapter.discoveredArtifactIds != null &&
+        (!Array.isArray(chapter.discoveredArtifactIds) ||
+         chapter.discoveredArtifactIds.length > 0)) {
+      throw new Error(
+        `Chapter '${chapter.chapterId}' has inconsistent artifact details.`
+      );
+    }
+    return;
+  }
+
+  if (!Array.isArray(chapter.discoveredArtifactIds) ||
+      chapter.discoveredArtifactIds.length > MAX_ARTIFACTS_PER_CHAPTER) {
+    throw new Error(`Chapter '${chapter.chapterId}' has invalid artifact details.`);
+  }
+
+  const artifactIds = new Set();
+  for (const artifactId of chapter.discoveredArtifactIds) {
+    const normalizedId = clean(artifactId).toLowerCase();
+    if (!isSafeId(normalizedId) || artifactIds.has(normalizedId)) {
+      throw new Error(`Chapter '${chapter.chapterId}' has invalid artifact details.`);
+    }
+    artifactIds.add(normalizedId);
+  }
+  chapter.discoveredArtifactIds = Array.from(artifactIds).sort();
 }
 
 function requireRate(value, label, chapterId) {

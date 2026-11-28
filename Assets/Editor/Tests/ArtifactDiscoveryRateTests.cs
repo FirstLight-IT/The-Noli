@@ -52,4 +52,22 @@ public sealed class ArtifactDiscoveryRateTests
         Assert.That(analytics.artifactsUnlocked, Is.EqualTo(1));
         Assert.That(analytics.artifactDiscoveryRatePercent, Is.Zero);
     }
+
+    [Test]
+    public void RecordArtifactDiscovery_TracksUniqueArtifactIds()
+    {
+        ChapterAnalyticsSaveData analytics = new();
+
+        analytics.RecordArtifactDiscovery("artifact_chineselantern", 25);
+        analytics.RecordArtifactDiscovery("artifact_chineselantern", 25);
+        analytics.RecordArtifactDiscovery("artifact_dinnerplates", 25);
+
+        Assert.That(analytics.hasArtifactDiscoveryDetails, Is.True);
+        Assert.That(analytics.artifactsUnlocked, Is.EqualTo(2));
+        Assert.That(analytics.discoveredArtifactIds, Is.EquivalentTo(new[]
+        {
+            "artifact_chineselantern",
+            "artifact_dinnerplates"
+        }));
+    }
 }

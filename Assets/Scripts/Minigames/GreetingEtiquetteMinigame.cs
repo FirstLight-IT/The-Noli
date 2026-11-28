@@ -20,7 +20,7 @@ public sealed class GreetingEtiquetteMinigame : MonoBehaviour
     [Header("Challenge")]
     [SerializeField, Min(1)] private int combinationsToComplete = 5;
     [SerializeField, Min(1)] private int minimumSequenceLength = 3;
-    [SerializeField, Min(1)] private int maximumSequenceLength = 6;
+    [SerializeField, Min(1)] private int maximumSequenceLength = 4;
 
     [Header("Timing")]
     [SerializeField, Min(0f)] private float preparationSeconds = 0.8f;
@@ -48,7 +48,6 @@ public sealed class GreetingEtiquetteMinigame : MonoBehaviour
 
     [Header("Events")]
     [SerializeField] private UnityEvent onGameCompleted;
-    [SerializeField, Min(0f)] private float transitionReturnDelaySeconds = 1.25f;
 
     private readonly List<GreetingEtiquetteInput> currentSequence = new List<GreetingEtiquetteInput>();
     private readonly Color idleColor = new Color(0.20f, 0.16f, 0.27f);
@@ -67,7 +66,7 @@ public sealed class GreetingEtiquetteMinigame : MonoBehaviour
     private bool retryCurrentRound;
     private bool hasActiveVisual;
     private bool isConfigured;
-    private Coroutine pendingTransitionReturn;
+    private bool waitingForStart;
 
     public int CompletedCombinations => currentRoundIndex;
     public int CurrentSequenceLength => currentSequence.Count;
@@ -90,7 +89,7 @@ public sealed class GreetingEtiquetteMinigame : MonoBehaviour
         random = new System.Random();
     }
 
-    private void Start() => RestartGame();
+    private void Start() => ShowStartPrompt();
 
     private void OnValidate()
     {
@@ -99,8 +98,22 @@ public sealed class GreetingEtiquetteMinigame : MonoBehaviour
 
     private void Update()
     {
-        if (!isConfigured || phase == GamePhase.Complete)
+        if (!isConfigured)
             return;
+
+        if (waitingForStart)
+        {
+            if (WasEPressed())
+                RestartGame();
+            return;
+        }
+
+        if (phase == GamePhase.Complete)
+        {
+            if (WasEPressed())
+                ReturnToMission();
+            return;
+        }
 
         UpdateInputFlash(Time.unscaledDeltaTime);
 
@@ -145,12 +158,13 @@ public sealed class GreetingEtiquetteMinigame : MonoBehaviour
         if (!isConfigured)
             return;
 
-        if (pendingTransitionReturn != null)
+        if (phase == GamePhase.Complete)
         {
-            StopCoroutine(pendingTransitionReturn);
-            pendingTransitionReturn = null;
+            ReturnToMission();
+            return;
         }
 
+        waitingForStart = false;
         currentRoundIndex = 0;
         playerInputIndex = 0;
         inputFlashRemaining = 0f;
@@ -263,18 +277,44 @@ public sealed class GreetingEtiquetteMinigame : MonoBehaviour
         if (resultTitleText != null)
             resultTitleText.text = "ETIQUETTE MASTERED";
         if (resultBodyText != null)
-            resultBodyText.text = "You remembered and returned all five greeting patterns.";
+            resultBodyText.text = "Congratulations! You remembered and returned all five greeting patterns.\n\nPress E or RETURN to continue.";
+        SetActionButtonLabel("RETURN");
         onGameCompleted?.Invoke();
-        pendingTransitionReturn = StartCoroutine(ReturnToMissionAfterDelay());
     }
 
-    private System.Collections.IEnumerator ReturnToMissionAfterDelay()
+    private void ShowStartPrompt()
     {
-        if (transitionReturnDelaySeconds > 0f)
-            yield return new WaitForSecondsRealtime(transitionReturnDelaySeconds);
+        waitingForStart = true;
+        if (resultPanel != null)
+            resultPanel.SetActive(true);
+        if (resultTitleText != null)
+            resultTitleText.text = "GREETING ETIQUETTE";
+        if (resultBodyText != null)
+            resultBodyText.text = "Watch each greeting pattern, then repeat it in order.\n\nPress E or START to begin.";
+        SetActionButtonLabel("START");
+    }
 
+    private void ReturnToMission()
+    {
         MinigameTransitionController.TryComplete(gameObject.scene.name);
-        pendingTransitionReturn = null;
+    }
+
+    private void SetActionButtonLabel(string label)
+    {
+        if (resultPanel == null)
+            return;
+        Button actionButton = resultPanel.GetComponentInChildren<Button>(true);
+        TMP_Text buttonLabel = actionButton != null
+            ? actionButton.GetComponentInChildren<TMP_Text>(true)
+            : null;
+        if (buttonLabel != null)
+            buttonLabel.text = label;
+    }
+
+    private static bool WasEPressed()
+    {
+        Keyboard keyboard = Keyboard.current;
+        return keyboard != null && keyboard.eKey.wasPressedThisFrame;
     }
 
     private void ReadKeyboardPresses()

@@ -48,6 +48,8 @@ public sealed class GlobalChapterAnalyticsAggregate
     public double averageQuizScoreRatePercent;
     public double averageDialogueSkipRatePercent;
     public double averageArtifactDiscoveryRatePercent;
+    public int artifactDetailParticipantCount;
+    public List<ArtifactDiscoveryAggregate> artifacts = new();
     public double averagePlayTimeSeconds;
 }
 
@@ -72,6 +74,8 @@ public sealed class GlobalAnalyticsDashboardResult
     {
         response ??= new GlobalAnalyticsDashboardResponse();
         response.chapters ??= new List<GlobalChapterAnalyticsAggregate>();
+        foreach (GlobalChapterAnalyticsAggregate chapter in response.chapters)
+            chapter.artifacts ??= new List<ArtifactDiscoveryAggregate>();
         return new GlobalAnalyticsDashboardResult(true, response, string.Empty);
     }
 

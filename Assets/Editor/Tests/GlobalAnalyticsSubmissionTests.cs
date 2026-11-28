@@ -55,6 +55,10 @@ public sealed class GlobalAnalyticsSubmissionTests
         Assert.That(submission.chapters[0].engagementRatePercent, Is.EqualTo(73d));
         Assert.That(submission.chapters[0].dialogueSkipRatePercent, Is.EqualTo(20d));
         Assert.That(submission.chapters[0].artifactDiscoveryRatePercent, Is.EqualTo(60d));
+        Assert.That(submission.schemaVersion, Is.EqualTo(2));
+        Assert.That(submission.chapters[0].hasArtifactDiscoveryDetails, Is.True);
+        Assert.That(submission.chapters[0].discoveredArtifactIds,
+            Is.EquivalentTo(new[] { "artifact_chineselantern" }));
         Assert.That(submission.chapters[0].playTimeSeconds, Is.EqualTo(900d));
     }
 
@@ -78,6 +82,11 @@ public sealed class GlobalAnalyticsSubmissionTests
             engagementRatePercent = 73d,
             dialogueSkipRatePercent = 20d,
             artifactDiscoveryRatePercent = 60d,
+            hasArtifactDiscoveryDetails = true,
+            discoveredArtifactIds = new System.Collections.Generic.List<string>
+            {
+                "artifact_chineselantern"
+            },
             playTimeSeconds = 900d
         };
         return save;

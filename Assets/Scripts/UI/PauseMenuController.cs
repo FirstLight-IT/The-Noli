@@ -29,6 +29,7 @@ public sealed class PauseMenuController : MonoBehaviour
     [SerializeField] private Button restartChapterButton;
     [SerializeField] private Button returnToMainMenuButton;
     [SerializeField] private Button quitGameButton;
+    [SerializeField] private AudioSettingsPanelController audioSettingsPanel;
 
     [Header("Confirmation Page")]
     [SerializeField] private TMP_Text confirmationTitleText;
@@ -78,7 +79,9 @@ public sealed class PauseMenuController : MonoBehaviour
 
         if (IsPaused)
         {
-            if (pendingAction != ConfirmationAction.None)
+            if (audioSettingsPanel != null && audioSettingsPanel.IsOpen)
+                audioSettingsPanel.Close();
+            else if (pendingAction != ConfirmationAction.None)
                 CancelConfirmation();
             else
                 Resume();
@@ -113,6 +116,7 @@ public sealed class PauseMenuController : MonoBehaviour
         SaveGameManager.SetManualPause(true);
         pendingAction = ConfirmationAction.None;
         isLeavingScene = false;
+        audioSettingsPanel?.Close();
         SetStatus(string.Empty);
         ShowPausePage();
         SetButtonsInteractable(true);

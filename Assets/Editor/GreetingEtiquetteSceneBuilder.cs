@@ -99,7 +99,6 @@ public static class GreetingEtiquetteSceneBuilder
         Set(serializedGame, "resultPanel", resultPanel);
         Set(serializedGame, "resultTitleText", resultTitle);
         Set(serializedGame, "resultBodyText", resultBody);
-        serializedGame.FindProperty("transitionReturnDelaySeconds").floatValue = 1.25f;
         serializedGame.ApplyModifiedPropertiesWithoutUndo();
 
         EditorSceneManager.SaveScene(scene, ScenePath);
@@ -161,7 +160,7 @@ public static class GreetingEtiquetteSceneBuilder
         resultBody = CreateText(card.transform, "Result Body",
             "You remembered and returned all five greeting patterns.", 24, FontStyles.Normal,
             new Vector2(0.5f, 0.50f), new Vector2(0.5f, 0.50f), new Vector2(620f, 110f));
-        Button playAgain = CreateButton(card.transform, "Play Again Button", "PLAY AGAIN",
+        Button playAgain = CreateButton(card.transform, "Primary Action Button", "START",
             new Vector2(0.5f, 0.22f), new Vector2(330f, 76f));
         UnityEventTools.AddPersistentListener(playAgain.onClick, game.RestartGame);
         return overlay;

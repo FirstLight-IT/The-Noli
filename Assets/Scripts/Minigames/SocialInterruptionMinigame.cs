@@ -9,7 +9,7 @@ using UnityEngine.UI;
 public sealed class SocialInterruptionMinigame : MonoBehaviour
 {
     [Header("Song Settings")]
-    [SerializeField, Min(1)] private int chordsToWin = 8;
+    [SerializeField, Min(1)] private int chordsToWin = 5;
     [SerializeField, Min(50f)] private float chordSpeed = 230f;
     [SerializeField, Min(10f)] private float hitWindow = 62f;
     [SerializeField, Min(0.05f)] private float simultaneousGraceSeconds = 0.18f;
@@ -30,7 +30,6 @@ public sealed class SocialInterruptionMinigame : MonoBehaviour
 
     [Header("Events")]
     [SerializeField] private UnityEvent onGameCompleted;
-    [SerializeField, Min(0f)] private float transitionReturnDelaySeconds = 1.25f;
 
     private readonly HashSet<RhythmInput> chordPresses = new HashSet<RhythmInput>();
     private System.Random random;
@@ -45,7 +44,7 @@ public sealed class SocialInterruptionMinigame : MonoBehaviour
     private bool chordActive;
     private bool gameComplete;
     private bool isConfigured;
-    private Coroutine pendingTransitionReturn;
+    private bool waitingForStart;
 
     public int CompletedChords => completedChords;
 
@@ -67,12 +66,26 @@ public sealed class SocialInterruptionMinigame : MonoBehaviour
             playAgainButton.onClick.AddListener(StartGame);
     }
 
-    private void Start() => StartGame();
+    private void Start() => ShowStartPrompt();
 
     private void Update()
     {
-        if (!isConfigured || gameComplete)
+        if (!isConfigured)
             return;
+
+        if (waitingForStart)
+        {
+            if (WasEPressed())
+                StartGame();
+            return;
+        }
+
+        if (gameComplete)
+        {
+            if (WasEPressed())
+                ReturnToConversation();
+            return;
+        }
 
         if (!chordActive)
         {
@@ -108,12 +121,13 @@ public sealed class SocialInterruptionMinigame : MonoBehaviour
         if (!isConfigured)
             return;
 
-        if (pendingTransitionReturn != null)
+        if (gameComplete)
         {
-            StopCoroutine(pendingTransitionReturn);
-            pendingTransitionReturn = null;
+            ReturnToConversation();
+            return;
         }
 
+        waitingForStart = false;
         ClearActiveChord();
         completedChords = 0;
         delayRemaining = 0f;
@@ -240,9 +254,9 @@ public sealed class SocialInterruptionMinigame : MonoBehaviour
         {
             gameComplete = true;
             resultPanel.SetActive(true);
-            resultText.text = "Interruption complete!\nYou handled every prompt.";
+            resultText.text = "Congratulations!\nYou handled every prompt.\n\nPress E or RETURN to continue.";
+            SetActionButtonLabel("RETURN");
             onGameCompleted?.Invoke();
-            pendingTransitionReturn = StartCoroutine(ReturnToConversationAfterDelay());
         }
         else
         {
@@ -251,13 +265,35 @@ public sealed class SocialInterruptionMinigame : MonoBehaviour
         }
     }
 
-    private System.Collections.IEnumerator ReturnToConversationAfterDelay()
+    private void ShowStartPrompt()
     {
-        if (transitionReturnDelaySeconds > 0f)
-            yield return new WaitForSecondsRealtime(transitionReturnDelaySeconds);
+        waitingForStart = true;
+        gameComplete = false;
+        if (resultPanel != null)
+            resultPanel.SetActive(true);
+        if (resultText != null)
+            resultText.text = "SOCIAL INTERRUPTION\n\nPress E or START to begin.";
+        SetActionButtonLabel("START");
+    }
 
+    private void ReturnToConversation()
+    {
         MinigameTransitionController.TryComplete(gameObject.scene.name);
-        pendingTransitionReturn = null;
+    }
+
+    private void SetActionButtonLabel(string label)
+    {
+        if (playAgainButton == null)
+            return;
+        TMP_Text buttonLabel = playAgainButton.GetComponentInChildren<TMP_Text>(true);
+        if (buttonLabel != null)
+            buttonLabel.text = label;
+    }
+
+    private static bool WasEPressed()
+    {
+        Keyboard keyboard = Keyboard.current;
+        return keyboard != null && keyboard.eKey.wasPressedThisFrame;
     }
 
     private static System.Collections.IEnumerator DestroyAfterRealtime(

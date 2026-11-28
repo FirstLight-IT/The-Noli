@@ -110,6 +110,7 @@ MonoBehaviour:
   lineEnd: {x: 1.5572128, y: -0.9508362}
   negativeSideBehind: 1
   orderOffset: 0
+  sortPointYOffset: 0
 --- !u!68 &7646122153550323509
 EdgeCollider2D:
   m_ObjectHideFlags: 0

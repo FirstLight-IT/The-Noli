@@ -1359,7 +1359,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GreetingEtiquetteMinigame
   combinationsToComplete: 5
   minimumSequenceLength: 3
-  maximumSequenceLength: 6
+  maximumSequenceLength: 4
   preparationSeconds: 0.8
   highlightSeconds: 0.85
   highlightGapSeconds: 0.18
@@ -1381,7 +1381,6 @@ MonoBehaviour:
   onGameCompleted:
     m_PersistentCalls:
       m_Calls: []
-  transitionReturnDelaySeconds: 1.25
 --- !u!4 &384174474
 Transform:
   m_ObjectHideFlags: 0
@@ -1697,7 +1696,7 @@ GameObject:
   - component: {fileID: 673875683}
   - component: {fileID: 673875682}
   m_Layer: 0
-  m_Name: Play Again Button
+  m_Name: Primary Action Button
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -4075,7 +4074,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: PLAY AGAIN
+  m_text: START
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}

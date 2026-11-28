@@ -111,6 +111,7 @@ MonoBehaviour:
   lineEnd: {x: 1, y: 0}
   negativeSideBehind: 1
   orderOffset: 0
+  sortPointYOffset: 0
 --- !u!1 &7430509653709883743
 GameObject:
   m_ObjectHideFlags: 0

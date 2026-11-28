@@ -1312,7 +1312,7 @@ public sealed class SaveGameManager : MonoBehaviour
                 int totalArtifactCount = Artifact.TryGetById(entryId, out Artifact artifact)
                     ? artifact.ArtifactData.TotalArtifactCount
                     : activeChapter.analytics.artifactsAvailable;
-                activeChapter.analytics.RecordArtifactDiscovery(totalArtifactCount);
+                activeChapter.analytics.RecordArtifactDiscovery(entryId, totalArtifactCount);
             }
             else if (collection == JournalUnlockRegistry.CharacterCollection)
                 activeChapter.analytics.charactersUnlocked++;

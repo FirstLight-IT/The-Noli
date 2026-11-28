@@ -23,6 +23,7 @@ public class NPCMover : MonoBehaviour
     private const float NearbyFacingMinimumDistanceSqr = 0.16f;
     private static readonly HashSet<NPCMover> ActiveMovers = new();
     private static readonly int IsWalkingHash = Animator.StringToHash("isWalking");
+    private static readonly int IsSittingHash = Animator.StringToHash("isSitting");
     private static readonly int InputXHash = Animator.StringToHash("inputX");
     private static readonly int InputYHash = Animator.StringToHash("inputY");
     private static readonly int LastInputXHash = Animator.StringToHash("lastInputX");
@@ -45,6 +46,10 @@ public class NPCMover : MonoBehaviour
     [SerializeField] private NPCFacingDirection defaultFacing = NPCFacingDirection.South;
     [Tooltip("When enabled, an idle NPC faces the player while the player's interaction detector overlaps it.")]
     [SerializeField] private bool turnTowardNearbyPlayer = true;
+
+    [Header("Animation")]
+    [Tooltip("When enabled, the NPC starts sitting, keeps its resting facing during proximity/dialogue, and stands when movement begins.")]
+    [SerializeField] private bool startsSitting;
 
     [Header("Physics")]
     [SerializeField] private bool ignoreOtherNPCs = true;
@@ -71,6 +76,8 @@ public class NPCMover : MonoBehaviour
     private bool hasNearbyFacing;
     private Transform nearbyPlayer;
     private Transform dialoguePlayer;
+    private bool isSitting;
+    private bool supportsSittingAnimation;
 
     public bool HasDestination => destination != null;
     public bool IsBlocked { get; private set; }
@@ -78,11 +85,16 @@ public class NPCMover : MonoBehaviour
     public Transform Destination => destination;
     public Vector2 RestingFacing => restingFacing;
     public Vector2 CurrentFacing => currentFacing;
+    public bool IsSitting => isSitting;
+    public bool SupportsSittingAnimation => supportsSittingAnimation;
 
     private void Awake()
     {
         body = GetComponent<Rigidbody2D>();
         animator = GetComponentInChildren<Animator>(true);
+        supportsSittingAnimation = HasAnimatorParameter(
+            IsSittingHash,
+            AnimatorControllerParameterType.Bool);
         bodyColliders = GetComponentsInChildren<Collider2D>(true);
         body.mass = bodyMass;
         body.gravityScale = 0f;
@@ -413,6 +425,7 @@ public class NPCMover : MonoBehaviour
     {
         restingFacing = GetFacingVector(defaultFacing);
         currentFacing = restingFacing;
+        isSitting = startsSitting && supportsSittingAnimation;
 
         if (HasAnimationController())
         {
@@ -423,8 +436,25 @@ public class NPCMover : MonoBehaviour
                 directionalRenderer.flipX = false;
 
             animator.SetBool(IsWalkingHash, false);
+            if (supportsSittingAnimation)
+                animator.SetBool(IsSittingHash, isSitting);
             ApplyAnimatorFacing(currentFacing);
         }
+    }
+
+    /// <summary>
+    /// Switches between the sitting and standing idle animations. Characters whose
+    /// Animator Controller has no isSitting bool safely remain standing.
+    /// </summary>
+    public void SetSitting(bool sitting)
+    {
+        isSitting = sitting && supportsSittingAnimation;
+
+        if (supportsSittingAnimation)
+            animator.SetBool(IsSittingHash, isSitting);
+
+        if (body != null && destination == null)
+            RefreshIdleFacing();
     }
 
     private void UpdateAnimation(Vector2 movementDirection)
@@ -432,6 +462,9 @@ public class NPCMover : MonoBehaviour
         bool isWalking = movementDirection.sqrMagnitude > 0.0001f;
         if (isWalking)
         {
+            if (isSitting)
+                SetSitting(false);
+
             restingFacing = SnapFacing(movementDirection);
             currentFacing = restingFacing;
         }
@@ -463,6 +496,12 @@ public class NPCMover : MonoBehaviour
 
     private Vector2 ResolveIdleFacing()
     {
+        // A seated character keeps the direction assigned by its resting pose.
+        // Proximity and dialogue targets remain tracked, but cannot turn it until
+        // the character stands again.
+        if (isSitting)
+            return restingFacing;
+
         Transform playerToFace = dialoguePlayer != null
             ? dialoguePlayer
             : destination == null ? nearbyPlayer : null;
@@ -508,6 +547,20 @@ public class NPCMover : MonoBehaviour
     private bool HasAnimationController()
     {
         return animator != null && animator.runtimeAnimatorController != null;
+    }
+
+    private bool HasAnimatorParameter(int parameterHash, AnimatorControllerParameterType type)
+    {
+        if (!HasAnimationController())
+            return false;
+
+        foreach (AnimatorControllerParameter parameter in animator.parameters)
+        {
+            if (parameter.nameHash == parameterHash && parameter.type == type)
+                return true;
+        }
+
+        return false;
     }
 
     private Vector2 SnapFacing(Vector2 direction)

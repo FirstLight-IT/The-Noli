@@ -76,6 +76,8 @@ module.exports = async ({ context, logger }) => {
           quizTotal: 0,
           dialogueSkipTotal: 0,
           artifactDiscoveryTotal: 0,
+          artifactDetailParticipantCount: 0,
+          artifactDiscoveryCounts: new Map(),
           playTimeTotal: 0
         };
         chapterTotals.set(chapter.chapterId, totals);
@@ -88,6 +90,19 @@ module.exports = async ({ context, logger }) => {
       totals.artifactDiscoveryTotal += safeNumber(
         chapter.artifactDiscoveryRatePercent
       );
+      if (chapter.hasArtifactDiscoveryDetails === true &&
+          Array.isArray(chapter.discoveredArtifactIds)) {
+        totals.artifactDetailParticipantCount++;
+        const discoveredIds = new Set(
+          chapter.discoveredArtifactIds.map(normalizeArtifactId).filter(Boolean)
+        );
+        for (const artifactId of discoveredIds) {
+          totals.artifactDiscoveryCounts.set(
+            artifactId,
+            (totals.artifactDiscoveryCounts.get(artifactId) || 0) + 1
+          );
+        }
+      }
       totals.playTimeTotal += safeNumber(chapter.playTimeSeconds);
     }
   }
@@ -112,6 +127,18 @@ module.exports = async ({ context, logger }) => {
         totals.artifactDiscoveryTotal,
         totals.participantCount
       ),
+      artifactDetailParticipantCount: totals.artifactDetailParticipantCount,
+      artifacts: Array.from(totals.artifactDiscoveryCounts.entries())
+        .map(([artifactId, discoveryCount]) => ({
+          artifactId,
+          discoveryCount,
+          participantCount: totals.artifactDetailParticipantCount,
+          discoveryRatePercent: average(
+            discoveryCount * 100,
+            totals.artifactDetailParticipantCount
+          )
+        }))
+        .sort((left, right) => left.artifactId.localeCompare(right.artifactId)),
       averagePlayTimeSeconds: average(
         totals.playTimeTotal,
         totals.participantCount
@@ -144,4 +171,9 @@ function safeNumber(value) {
 
 function average(total, count) {
   return count > 0 ? total / count : 0;
+}
+
+function normalizeArtifactId(value) {
+  const artifactId = typeof value === "string" ? value.trim().toLowerCase() : "";
+  return /^[a-z0-9_-]{1,64}$/.test(artifactId) ? artifactId : "";
 }

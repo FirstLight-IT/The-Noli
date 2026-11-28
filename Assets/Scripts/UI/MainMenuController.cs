@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -13,7 +11,6 @@ public sealed class MainMenuController : MonoBehaviour
 
     [SerializeField] private Button newGameButton;
     [SerializeField] private Button loadGameButton;
-    [SerializeField] private TMP_Dropdown languageDropdown;
     [SerializeField] private ChapterSelectionMenuController chapterSelectionMenuController;
     [SerializeField] private string newGameChapterId = "chapter_1";
 
@@ -21,46 +18,44 @@ public sealed class MainMenuController : MonoBehaviour
 
     private void Start()
     {
+        InstallButtonFeedback();
         PlayerSession.Changed += RefreshButtons;
-        BindLanguageDropdown();
         if (!SaveGameManager.UseNormalSaveScope(out string error))
             Debug.LogError(error, this);
         RefreshButtons();
     }
 
+    private void InstallButtonFeedback()
+    {
+        Canvas canvas = FindAnyObjectByType<Canvas>();
+        Button[] buttons = canvas != null
+            ? canvas.GetComponentsInChildren<Button>(true)
+            : System.Array.Empty<Button>();
+
+        foreach (Button button in buttons)
+        {
+            if (button != null &&
+                IsAnimatedMainMenuButton(button.name) &&
+                button.GetComponent<UIButtonScaleFeedback>() == null)
+            {
+                button.gameObject.AddComponent<UIButtonScaleFeedback>();
+            }
+        }
+    }
+
+    private static bool IsAnimatedMainMenuButton(string objectName)
+    {
+        return objectName == "New Game Button" ||
+               objectName == "Load Game Button" ||
+               objectName == "Settings Button" ||
+               objectName == "Account Button" ||
+               objectName == "Classrooms Button" ||
+               objectName == "Audio Settings Button";
+    }
+
     private void OnDestroy()
     {
         PlayerSession.Changed -= RefreshButtons;
-
-        if (languageDropdown != null)
-            languageDropdown.onValueChanged.RemoveListener(HandleLanguageChanged);
-    }
-
-    private void BindLanguageDropdown()
-    {
-        if (languageDropdown == null)
-        {
-            Debug.LogWarning("Main Menu has no language dropdown assigned.", this);
-            return;
-        }
-
-        languageDropdown.onValueChanged.RemoveListener(HandleLanguageChanged);
-        languageDropdown.ClearOptions();
-        languageDropdown.AddOptions(new List<TMP_Dropdown.OptionData>
-        {
-            new("English"),
-            new("Filipino")
-        });
-
-        int selectedIndex = GameLanguage.CurrentCode == "fil" ? 1 : 0;
-        languageDropdown.SetValueWithoutNotify(selectedIndex);
-        languageDropdown.RefreshShownValue();
-        languageDropdown.onValueChanged.AddListener(HandleLanguageChanged);
-    }
-
-    private void HandleLanguageChanged(int selectedIndex)
-    {
-        GameLanguage.Set(selectedIndex == 1 ? "fil" : "en");
     }
 
     /// <summary>

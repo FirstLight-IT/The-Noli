@@ -776,6 +776,8 @@ public sealed class OfficialChapterAnalyticsSaveData
     public double engagementRatePercent;
     public double dialogueSkipRatePercent;
     public double artifactDiscoveryRatePercent;
+    public bool hasArtifactDiscoveryDetails;
+    public List<string> discoveredArtifactIds = new();
     public double playTimeSeconds;
 
     public bool RecordIfMissing(
@@ -803,6 +805,8 @@ public sealed class OfficialChapterAnalyticsSaveData
             : 0d;
         dialogueSkipRatePercent = analytics.missionConversationSkipRatePercent;
         artifactDiscoveryRatePercent = analytics.artifactDiscoveryRatePercent;
+        hasArtifactDiscoveryDetails = analytics.hasArtifactDiscoveryDetails;
+        discoveredArtifactIds = new List<string>(analytics.discoveredArtifactIds);
         playTimeSeconds = Math.Max(0d, analytics.playTimeSeconds);
         recordedAtUtc = timestampUtc?.Trim() ?? string.Empty;
         isRecorded = true;
@@ -821,7 +825,25 @@ public sealed class OfficialChapterAnalyticsSaveData
             : 0d;
         dialogueSkipRatePercent = Math.Clamp(dialogueSkipRatePercent, 0d, 100d);
         artifactDiscoveryRatePercent = Math.Clamp(artifactDiscoveryRatePercent, 0d, 100d);
+        discoveredArtifactIds = NormalizeArtifactIds(discoveredArtifactIds);
         playTimeSeconds = Math.Max(0d, playTimeSeconds);
+    }
+
+    private static List<string> NormalizeArtifactIds(IEnumerable<string> artifactIds)
+    {
+        HashSet<string> uniqueIds = new(StringComparer.Ordinal);
+        if (artifactIds != null)
+        {
+            foreach (string artifactId in artifactIds)
+            {
+                if (!string.IsNullOrWhiteSpace(artifactId))
+                    uniqueIds.Add(artifactId.Trim().ToLowerInvariant());
+            }
+        }
+
+        List<string> normalizedIds = new(uniqueIds);
+        normalizedIds.Sort(StringComparer.Ordinal);
+        return normalizedIds;
     }
 }
 
@@ -839,6 +861,8 @@ public sealed class ChapterAnalyticsSaveData
     public int artifactsUnlocked;
     public int artifactsAvailable;
     public double artifactDiscoveryRatePercent;
+    public bool hasArtifactDiscoveryDetails;
+    public List<string> discoveredArtifactIds = new();
     public int charactersUnlocked;
     public int dialogueInteractions;
     public int doorTransitions;
@@ -852,6 +876,22 @@ public sealed class ChapterAnalyticsSaveData
 
     public void RecordArtifactDiscovery(int totalArtifactCount)
     {
+        RecordArtifactDiscovery(string.Empty, totalArtifactCount);
+    }
+
+    public void RecordArtifactDiscovery(string artifactId, int totalArtifactCount)
+    {
+        discoveredArtifactIds ??= new List<string>();
+        string normalizedId = artifactId?.Trim().ToLowerInvariant() ?? string.Empty;
+        if (!string.IsNullOrEmpty(normalizedId))
+        {
+            hasArtifactDiscoveryDetails = true;
+            if (discoveredArtifactIds.Contains(normalizedId))
+                return;
+            discoveredArtifactIds.Add(normalizedId);
+            discoveredArtifactIds.Sort(StringComparer.Ordinal);
+        }
+
         artifactsUnlocked = Math.Max(0, artifactsUnlocked) + 1;
         artifactsAvailable = Math.Max(artifactsAvailable, Math.Max(0, totalArtifactCount));
         UpdateArtifactDiscoveryRate();
@@ -859,6 +899,7 @@ public sealed class ChapterAnalyticsSaveData
 
     public void SetArtifactsAvailable(int totalArtifactCount)
     {
+        hasArtifactDiscoveryDetails = true;
         artifactsAvailable = Math.Max(artifactsAvailable, Math.Max(0, totalArtifactCount));
         UpdateArtifactDiscoveryRate();
     }
@@ -912,6 +953,15 @@ public sealed class ChapterAnalyticsSaveData
     {
         artifactsUnlocked = Math.Max(0, artifactsUnlocked);
         artifactsAvailable = Math.Max(0, artifactsAvailable);
+        discoveredArtifactIds ??= new List<string>();
+        HashSet<string> uniqueArtifactIds = new(StringComparer.Ordinal);
+        foreach (string artifactId in discoveredArtifactIds)
+        {
+            if (!string.IsNullOrWhiteSpace(artifactId))
+                uniqueArtifactIds.Add(artifactId.Trim().ToLowerInvariant());
+        }
+        discoveredArtifactIds = new List<string>(uniqueArtifactIds);
+        discoveredArtifactIds.Sort(StringComparer.Ordinal);
         dialogueInteractions = Math.Max(0, dialogueInteractions);
         missionConversationsCompleted = Math.Max(0, missionConversationsCompleted);
         missionConversationLinesViewed = Math.Max(0, missionConversationLinesViewed);

@@ -21,6 +21,7 @@ public class DialogueController : MonoBehaviour
     public static event Action<string> OnConversationFinished;
     public static event Action<string, string> OnConversationFailed;
     public static event Action<ConversationReadingResult> OnConversationReadingCompleted;
+    public static event Action<NPCInfoSO> OnNPCInteractionDialogueFinished;
 
     public static DialogueController Instance { get; private set; }
     public bool IsDialogueActive { get; private set; }
@@ -61,6 +62,7 @@ public class DialogueController : MonoBehaviour
     private bool isTyping;
     private bool isConversationInterrupted;
     private bool announceNPCUnlockOnClose;
+    private bool activeNPCDialogueStartedByInteraction;
     private Action ambientDialogueFinished;
     private int currentLineIndex;
     private readonly HashSet<string> introducedNPCs = new();
@@ -79,6 +81,7 @@ public class DialogueController : MonoBehaviour
     private float speakerCameraMoveStartZoom;
     private NPCMover activeDialogueFacingMover;
     private Transform activeDialogueFacingTarget;
+    private PlayerMovement dialogueFacingPlayer;
 
     void Awake()
     {
@@ -94,6 +97,7 @@ public class DialogueController : MonoBehaviour
     void OnDestroy()
     {
         ClearDialogueSpeakerFacing();
+        ClearDialoguePlayerFacing();
         RestoreSpeakerCameraImmediately();
 
         if (Instance == this)
@@ -126,9 +130,15 @@ public class DialogueController : MonoBehaviour
         }
 
         string npcID = data.NpcID;
-        bool hasBeenIntroduced = !string.IsNullOrWhiteSpace(npcID) && introducedNPCs.Contains(npcID);
+        string dialogueProgressKey = GetDialogueProgressKey(data);
+        bool hasBeenIntroduced = !string.IsNullOrWhiteSpace(dialogueProgressKey) &&
+            introducedNPCs.Contains(dialogueProgressKey);
+        bool dialogueCycleCompleted = false;
         string[] selectedLines = hasBeenIntroduced
-            ? GetNextRepeatDialogue(data)
+            ? GetNextRepeatDialogue(
+                data,
+                dialogueProgressKey,
+                out dialogueCycleCompleted)
             : data.IntroductionLines;
 
         if (!HasDialogueLines(selectedLines))
@@ -138,10 +148,16 @@ public class DialogueController : MonoBehaviour
             return;
         }
 
-        if (!string.IsNullOrWhiteSpace(npcID))
-            introducedNPCs.Add(npcID);
+        if (!string.IsNullOrWhiteSpace(dialogueProgressKey))
+        {
+            if (dialogueCycleCompleted)
+                introducedNPCs.Remove(dialogueProgressKey);
+            else
+                introducedNPCs.Add(dialogueProgressKey);
+        }
 
         activeNPCDialogue = data;
+        activeNPCDialogueStartedByInteraction = true;
         activeAmbientNPCDialogue = null;
         ambientDialogueFinished = null;
         announceNPCUnlockOnClose = newlyUnlockedNPCs.Remove(npcID);
@@ -166,6 +182,7 @@ public class DialogueController : MonoBehaviour
             return false;
 
         activeNPCDialogue = speaker;
+        activeNPCDialogueStartedByInteraction = false;
         activeAmbientNPCDialogue = null;
         ambientDialogueFinished = null;
         activeNPCDialogueLines = new[] { line };
@@ -196,6 +213,7 @@ public class DialogueController : MonoBehaviour
             return false;
 
         activeNPCDialogue = null;
+        activeNPCDialogueStartedByInteraction = false;
         activeAmbientNPCDialogue = speaker;
         activeNPCDialogueLines = lines;
         activeConversation = null;
@@ -212,6 +230,7 @@ public class DialogueController : MonoBehaviour
         FocusSpeakerTowardsTarget(
             speakerTransform,
             PlayerCharacter.Instance != null ? PlayerCharacter.Instance.transform : null);
+        FocusPlayerTowardsSpeaker(ResolveSpeakerFacingTransform(speakerTransform));
 
         if (focusSpeaker)
             FocusCameraOnTransform(speakerTransform);
@@ -296,9 +315,11 @@ public class DialogueController : MonoBehaviour
     {
         StopAllCoroutines();
         NPCInfoSO finishedNPC = activeNPCDialogue;
+        bool finishedNPCInteraction = activeNPCDialogueStartedByInteraction;
         Action finishedAmbientDialogue = ambientDialogueFinished;
         bool shouldAnnounceUnlock = announceNPCUnlockOnClose;
         activeNPCDialogue = null;
+        activeNPCDialogueStartedByInteraction = false;
         activeAmbientNPCDialogue = null;
         activeNPCDialogueLines = null;
         ambientDialogueFinished = null;
@@ -310,15 +331,23 @@ public class DialogueController : MonoBehaviour
             UnlockNotificationController.ShowCharacter(finishedNPC.DisplayName, finishedNPC.Portrait);
         }
 
+        if (finishedNPCInteraction && finishedNPC != null)
+            OnNPCInteractionDialogueFinished?.Invoke(finishedNPC);
+
         finishedAmbientDialogue?.Invoke();
     }
 
-    private string[] GetNextRepeatDialogue(NPCInfoSO data)
+    private string[] GetNextRepeatDialogue(
+        NPCInfoSO data,
+        string dialogueProgressKey,
+        out bool dialogueCycleCompleted)
     {
+        dialogueCycleCompleted = false;
+
         if (data.RepeatDialogueCount == 0)
             return null;
 
-        int nextIndex = nextRepeatDialogueByNPC.TryGetValue(data.NpcID, out int savedIndex)
+        int nextIndex = nextRepeatDialogueByNPC.TryGetValue(dialogueProgressKey, out int savedIndex)
             ? savedIndex
             : 0;
 
@@ -330,11 +359,22 @@ public class DialogueController : MonoBehaviour
             if (!HasDialogueLines(lines))
                 continue;
 
-            nextRepeatDialogueByNPC[data.NpcID] = (index + 1) % data.RepeatDialogueCount;
+            int nextIndexAfterSelection = (index + 1) % data.RepeatDialogueCount;
+            nextRepeatDialogueByNPC[dialogueProgressKey] = nextIndexAfterSelection;
+            dialogueCycleCompleted = nextIndexAfterSelection == 0;
             return lines;
         }
 
         return null;
+    }
+
+    private static string GetDialogueProgressKey(NPCInfoSO data)
+    {
+        if (data == null || string.IsNullOrWhiteSpace(data.NpcID))
+            return string.Empty;
+
+        string chapterId = ChapterController.Instance?.ActiveChapter?.ChapterId ?? string.Empty;
+        return $"{data.NpcID}|{chapterId}|{GameLanguage.CurrentCode}";
     }
 
     private static bool HasDialogueLines(string[] lines)
@@ -630,6 +670,7 @@ public class DialogueController : MonoBehaviour
     private void ResetDialogueUI(bool deferSpeakerCameraReturn = false)
     {
         ClearDialogueSpeakerFacing();
+        ClearDialoguePlayerFacing();
         currentLineIndex = 0;
         isTyping = false;
         isConversationInterrupted = false;
@@ -661,6 +702,7 @@ public class DialogueController : MonoBehaviour
         NPC.OnMissionConversationInteracted -= HandleConversationInteraction;
         newlyUnlockedNPCs.Clear();
         ClearDialogueSpeakerFacing();
+        ClearDialoguePlayerFacing();
         RestoreSpeakerCameraImmediately();
     }
 
@@ -684,8 +726,17 @@ public class DialogueController : MonoBehaviour
 
         if (isPlayerSpeaking)
         {
-            if (TryPrepareSpeakerCamera())
+            Transform playerDialogueFocus = PlayerCharacter.Instance.DialogueCameraFocus;
+            if (playerDialogueFocus != null)
+            {
+                FocusCameraOnTransform(playerDialogueFocus);
+            }
+            else if (TryPrepareSpeakerCamera())
+            {
+                // Preserve the existing framing in scenes that have not assigned
+                // the dedicated player dialogue pivot yet.
                 FocusCameraOnTransform(originalCameraFollow);
+            }
 
             return;
         }
@@ -693,6 +744,7 @@ public class DialogueController : MonoBehaviour
         if (NPC.TryGetById(speaker.NpcID, out NPC npc))
         {
             Transform speakerTransform = npc.DialogueCameraFocus;
+            FocusPlayerTowardsSpeaker(npc.transform);
             FocusSpeakerTowardsTarget(
                 speakerTransform,
                 ResolveFacingTarget(facingTargetId));
@@ -759,6 +811,42 @@ public class DialogueController : MonoBehaviour
 
         activeDialogueFacingMover = null;
         activeDialogueFacingTarget = null;
+    }
+
+    private void FocusPlayerTowardsSpeaker(Transform speakerTransform)
+    {
+        if (speakerTransform == null || PlayerCharacter.Instance == null)
+            return;
+
+        PlayerMovement playerMovement = PlayerCharacter.Instance.GetComponent<PlayerMovement>();
+        if (playerMovement == null)
+            playerMovement = PlayerCharacter.Instance.GetComponentInParent<PlayerMovement>();
+
+        if (playerMovement == null || speakerTransform.IsChildOf(PlayerCharacter.Instance.transform))
+            return;
+
+        if (dialogueFacingPlayer != null && dialogueFacingPlayer != playerMovement)
+            dialogueFacingPlayer.EndDialogueFacing();
+
+        dialogueFacingPlayer = playerMovement;
+        dialogueFacingPlayer.BeginDialogueFacing(speakerTransform);
+    }
+
+    private static Transform ResolveSpeakerFacingTransform(Transform speakerTransform)
+    {
+        if (speakerTransform == null)
+            return null;
+
+        NPCMover speakerMover = speakerTransform.GetComponentInParent<NPCMover>();
+        return speakerMover != null ? speakerMover.transform : speakerTransform;
+    }
+
+    private void ClearDialoguePlayerFacing()
+    {
+        if (dialogueFacingPlayer != null)
+            dialogueFacingPlayer.EndDialogueFacing();
+
+        dialogueFacingPlayer = null;
     }
 
     private void FocusCameraOnTransform(Transform speakerTransform)

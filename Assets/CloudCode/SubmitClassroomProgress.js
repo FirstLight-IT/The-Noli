@@ -1,8 +1,9 @@
 const { DataApi } = require("@unity-services/cloud-save-1.4");
 
 const ROOM_KEY = "room";
-const EXPECTED_SCHEMA_VERSION = 2;
+const EXPECTED_SCHEMA_VERSION = 3;
 const MAX_CHAPTERS = 20;
+const MAX_ARTIFACTS_PER_CHAPTER = 500;
 
 module.exports = async ({ params, context, logger }) => {
   const roomId = clean(params.roomId);
@@ -32,7 +33,8 @@ module.exports = async ({ params, context, logger }) => {
   let snapshot;
   let newlyUploadedChapters = 0;
 
-  if (existing && existing.schemaVersion === EXPECTED_SCHEMA_VERSION) {
+  if (existing && (existing.schemaVersion === 2 ||
+                   existing.schemaVersion === EXPECTED_SCHEMA_VERSION)) {
     if (clean(existing.playthroughId) !== clean(incoming.playthroughId)) {
       throw new Error(
         "This classroom already has analytics from a different playthrough."
@@ -41,16 +43,25 @@ module.exports = async ({ params, context, logger }) => {
 
     snapshot = existing;
     snapshot.chapters = Array.isArray(snapshot.chapters) ? snapshot.chapters : [];
-    const uploadedChapterIds = new Set(
-      snapshot.chapters.map(chapter => clean(chapter.chapterId))
+    const uploadedChaptersById = new Map(
+      snapshot.chapters.map(chapter => [clean(chapter.chapterId), chapter])
     );
     for (const chapter of incoming.chapters) {
-      if (!uploadedChapterIds.has(chapter.chapterId)) {
-        snapshot.chapters.push(sanitizeChapter(chapter));
-        uploadedChapterIds.add(chapter.chapterId);
+      const uploadedChapter = uploadedChaptersById.get(chapter.chapterId);
+      if (!uploadedChapter) {
+        const sanitizedChapter = sanitizeChapter(chapter);
+        snapshot.chapters.push(sanitizedChapter);
+        uploadedChaptersById.set(chapter.chapterId, sanitizedChapter);
         newlyUploadedChapters++;
+      } else if (chapter.hasArtifactDiscoveryDetails === true &&
+                 uploadedChapter.hasArtifactDiscoveryDetails !== true) {
+        uploadedChapter.hasArtifactDiscoveryDetails = true;
+        uploadedChapter.discoveredArtifactIds = sanitizeArtifactIds(
+          chapter.discoveredArtifactIds
+        );
       }
     }
+    snapshot.schemaVersion = EXPECTED_SCHEMA_VERSION;
     snapshot.lastSyncedAtUtc = now;
   } else {
     snapshot = sanitizeProgress(incoming);
@@ -128,10 +139,32 @@ function validateProgress(progress, roomId, playerId) {
     requireRate(chapter.engagementRatePercent, "engagement");
     requireRate(chapter.dialogueSkipRatePercent, "dialogue skip");
     requireRate(chapter.artifactDiscoveryRatePercent, "artifact discovery");
+    validateArtifactDetails(chapter);
     if (!Number.isFinite(chapter.playTimeSeconds) || chapter.playTimeSeconds < 0) {
       throw new Error("The classroom analytics has invalid playtime.");
     }
   }
+}
+
+function validateArtifactDetails(chapter) {
+  if (chapter.hasArtifactDiscoveryDetails !== true) {
+    if (chapter.discoveredArtifactIds != null &&
+        (!Array.isArray(chapter.discoveredArtifactIds) ||
+         chapter.discoveredArtifactIds.length > 0)) {
+      throw new Error("The classroom analytics has inconsistent artifact details.");
+    }
+    return;
+  }
+
+  if (!Array.isArray(chapter.discoveredArtifactIds) ||
+      chapter.discoveredArtifactIds.length > MAX_ARTIFACTS_PER_CHAPTER) {
+    throw new Error("The classroom analytics has invalid artifact details.");
+  }
+  const ids = sanitizeArtifactIds(chapter.discoveredArtifactIds);
+  if (ids.length !== chapter.discoveredArtifactIds.length) {
+    throw new Error("The classroom analytics has invalid artifact details.");
+  }
+  chapter.discoveredArtifactIds = ids;
 }
 
 function sanitizeProgress(progress) {
@@ -156,8 +189,22 @@ function sanitizeChapter(chapter) {
     engagementRatePercent: safeRate(chapter.engagementRatePercent),
     dialogueSkipRatePercent: safeRate(chapter.dialogueSkipRatePercent),
     artifactDiscoveryRatePercent: safeRate(chapter.artifactDiscoveryRatePercent),
+    hasArtifactDiscoveryDetails: chapter.hasArtifactDiscoveryDetails === true,
+    discoveredArtifactIds: chapter.hasArtifactDiscoveryDetails === true
+      ? sanitizeArtifactIds(chapter.discoveredArtifactIds)
+      : [],
     playTimeSeconds: Math.max(0, Number(chapter.playTimeSeconds) || 0)
   };
+}
+
+function sanitizeArtifactIds(values) {
+  if (!Array.isArray(values)) return [];
+  const ids = new Set();
+  for (const value of values) {
+    const artifactId = clean(value).toLowerCase();
+    if (isSafeId(artifactId)) ids.add(artifactId);
+  }
+  return Array.from(ids).sort();
 }
 
 function requireRate(value, label) {
