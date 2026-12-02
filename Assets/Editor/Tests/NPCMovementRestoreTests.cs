@@ -67,6 +67,103 @@ public sealed class NPCMovementRestoreTests
     }
 
     [Test]
+    public void CompletedDoorRoute_RestoresAtNpcLandingPoint()
+    {
+        NPC npc = CreateNpcWithRoute("test_door_departure", "leave", new Vector2(3f, 4f));
+        NPCFixedRoute route = npc.GetComponent<NPCFixedRoute>();
+        Transform doorEntrance = GetPrivateField<Transform[]>(GetOnlyRouteDefinition(route), "routePoints")[0];
+        NPCDoorRoutePoint doorPoint = doorEntrance.gameObject.AddComponent<NPCDoorRoutePoint>();
+
+        GameObject doorObject = Track(new GameObject("Door"));
+        doorObject.AddComponent<BoxCollider2D>();
+        TeleportDoor door = doorObject.AddComponent<TeleportDoor>();
+        SetPrivateField(doorPoint, "door", door);
+
+        GameObject landing = Track(new GameObject("NPC Landing"));
+        landing.transform.position = new Vector3(20f, 9f);
+        SetPrivateField(door, "npcDestination", landing.transform);
+
+        Assert.That(route.TryApplyCompletedRoute("leave"), Is.True);
+        Assert.That(npc.GetComponent<Rigidbody2D>().position, Is.EqualTo((Vector2)landing.transform.position));
+    }
+
+    [Test]
+    public void SavedBackgroundRoute_ResumesAtSavedPositionAndNextPoint()
+    {
+        NPC npc = CreateNpcWithRoute("test_saved_departure", "leave", new Vector2(2f, 3f));
+        NPCFixedRoute route = npc.GetComponent<NPCFixedRoute>();
+        NPCMover mover = npc.GetComponent<NPCMover>();
+        Rigidbody2D body = npc.GetComponent<Rigidbody2D>();
+        GameObject nextPoint = Track(new GameObject("Next Point"));
+        nextPoint.transform.position = new Vector3(7f, 9f);
+
+        object definition = GetOnlyRouteDefinition(route);
+        Transform firstPoint = GetPrivateField<Transform[]>(definition, "routePoints")[0];
+        SetPrivateField(definition, "routePoints", new[] { firstPoint, nextPoint.transform });
+
+        Assert.That(route.TryBeginRoute("leave"), Is.True);
+        Assert.That(route.TryDisableInteractionUntilRouteCompletes(), Is.True);
+        InvokePrivate(route, "HandleArrived");
+        Vector2 savedPosition = new(5f, 6f);
+        body.position = savedPosition;
+
+        ChapterSaveData chapter = new();
+        chapter.activeNpcRoutes.Add(route.CaptureProgress());
+        ChapterSaveData reloadedChapter = JsonUtility.FromJson<ChapterSaveData>(JsonUtility.ToJson(chapter));
+
+        // Save loading restores completed mission steps before resuming active routes.
+        Assert.That(route.TryApplyCompletedRoute("leave"), Is.True);
+        Assert.That(route.TryRestoreProgress(reloadedChapter.activeNpcRoutes[0]), Is.True);
+        Assert.That(body.position, Is.EqualTo(savedPosition));
+        Assert.That(mover.Destination, Is.SameAs(nextPoint.transform));
+        Assert.That(npc.IsInteractionEnabled, Is.False);
+
+        int completions = 0;
+        route.RouteCompleted += () => completions++;
+        InvokePrivate(route, "HandleArrived");
+
+        Assert.That(route.IsFollowingRoute, Is.False);
+        Assert.That(npc.IsInteractionEnabled, Is.True);
+        Assert.That(completions, Is.EqualTo(1));
+        Assert.That(route.CaptureProgress(), Is.Null);
+    }
+
+    [Test]
+    public void WaitingMovementStep_RestoresArrivedNpcWhileOtherNpcKeepsMoving()
+    {
+        NPC arrived = CreateNpcWithRoute("test_arrived_guest", "enter", new Vector2(2f, 3f));
+        NPC walking = CreateNpcWithRoute("test_walking_guest", "enter", new Vector2(7f, 6f));
+        NPCFixedRoute arrivedRoute = arrived.GetComponent<NPCFixedRoute>();
+        NPCFixedRoute walkingRoute = walking.GetComponent<NPCFixedRoute>();
+        NPCMovementMissionStep firstStep = Track(new GameObject("First Movement Step"))
+            .AddComponent<NPCMovementMissionStep>();
+        SetMovementTargets(firstStep, (arrived.NpcID, "enter"), (walking.NpcID, "enter"));
+        firstStep.Initialize("test_group_movement", 0);
+
+        InvokePrivate(arrivedRoute, "HandleArrived");
+        MissionStepProgressSaveData savedProgress = firstStep.CaptureProgress();
+        Assert.That(savedProgress.completedTargetIds, Is.EqualTo(new[] { arrived.NpcID }));
+
+        InvokePrivate(firstStep, "OnDisable");
+        walkingRoute.CancelRoute();
+        NPCMovementMissionStep reloadedStep = Track(new GameObject("Reloaded Movement Step"))
+            .AddComponent<NPCMovementMissionStep>();
+        SetMovementTargets(reloadedStep, (arrived.NpcID, "enter"), (walking.NpcID, "enter"));
+        reloadedStep.Initialize("test_group_movement", 0, savedProgress);
+
+        Assert.That(arrivedRoute.IsFollowingRoute, Is.False);
+        Assert.That(arrived.GetComponent<Rigidbody2D>().position, Is.EqualTo(new Vector2(2f, 3f)));
+        Assert.That(arrived.IsInteractionEnabled, Is.True);
+        Assert.That(walkingRoute.IsFollowingRoute, Is.True);
+        Assert.That(walking.IsInteractionEnabled, Is.False);
+    }
+
+    private static object GetOnlyRouteDefinition(NPCFixedRoute route)
+    {
+        return GetPrivateField<Array>(route, "routes").GetValue(0);
+    }
+
+    [Test]
     public void FinishedFixedRoute_AppliesRouteArrivalFacing()
     {
         NPC npc = CreateNpcWithRoute(

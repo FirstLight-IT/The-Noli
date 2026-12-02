@@ -15,17 +15,29 @@ public class MeetCharactersMissionStep : MissionStep
 
     private readonly HashSet<string> targetNpcIds = new();
     private readonly HashSet<string> metNpcIds = new();
+    private readonly HashSet<NPC> markedNpcs = new();
 
     public override string JournalDescription => BuildCharacterList(includeMetCharacters: true);
 
     void OnEnable()
     {
         NPC.OnNPCInteracted += HandleNpcInteracted;
+        NPC.Registered += RefreshCharacterMarker;
+        RefreshCharacterMarkers();
     }
 
     void OnDisable()
     {
         NPC.OnNPCInteracted -= HandleNpcInteracted;
+        NPC.Registered -= RefreshCharacterMarker;
+
+        foreach (NPC npc in markedNpcs)
+        {
+            if (npc != null)
+                npc.SetMeetCharacterTarget(this, false);
+        }
+
+        markedNpcs.Clear();
     }
 
     protected override void OnStepActivated()
@@ -94,10 +106,36 @@ public class MeetCharactersMissionStep : MissionStep
 
     private void RefreshProgressAndCompleteIfReady()
     {
+        RefreshCharacterMarkers();
         UpdateProgressObjective();
 
         if (metNpcIds.Count == targetNpcIds.Count)
             FinishStep();
+    }
+
+    private void RefreshCharacterMarkers()
+    {
+        foreach (string npcId in targetNpcIds)
+        {
+            if (NPC.TryGetById(npcId, out NPC npc))
+                RefreshCharacterMarker(npc);
+        }
+    }
+
+    private void RefreshCharacterMarker(NPC npc)
+    {
+        if (!targetNpcIds.Contains(npc.NpcID))
+            return;
+
+        if (metNpcIds.Contains(npc.NpcID))
+        {
+            if (markedNpcs.Remove(npc))
+                npc.SetMeetCharacterTarget(this, false);
+        }
+        else if (markedNpcs.Add(npc))
+        {
+            npc.SetMeetCharacterTarget(this, true);
+        }
     }
 
     private void UpdateProgressObjective()

@@ -48,6 +48,14 @@ PrefabInstance:
       propertyPath: m_Name
       value: NPC_DonTiburcio Variant
       objectReference: {fileID: 0}
+    - target: {fileID: 4453196482494511928, guid: 6b77bf7bf5a0be941869efce0ab20e1f, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4453196482494511928, guid: 6b77bf7bf5a0be941869efce0ab20e1f, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 3.42
+      objectReference: {fileID: 0}
     - target: {fileID: 4841651614044349348, guid: 6b77bf7bf5a0be941869efce0ab20e1f, type: 3}
       propertyPath: routes.Array.size
       value: 0
@@ -140,6 +148,14 @@ PrefabInstance:
       propertyPath: m_Controller
       value: 
       objectReference: {fileID: 9100000, guid: d87ab662a8164c7e90c4157e68b94d1e, type: 2}
+    - target: {fileID: 7982019012742173602, guid: 6b77bf7bf5a0be941869efce0ab20e1f, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 1.51
+      objectReference: {fileID: 0}
+    - target: {fileID: 7982019012742173602, guid: 6b77bf7bf5a0be941869efce0ab20e1f, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: -1
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []

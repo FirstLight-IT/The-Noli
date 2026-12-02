@@ -205,6 +205,91 @@
           "meaning": "Katawagan sa lutong kanin na ginamit ni Damaso sa paglalarawan ng kanyang paninirahan."
         }
       ]
+    },
+    {
+      "entryId": "buyo",
+      "languages": [
+        {
+          "languageCode": "en",
+          "term": "Buyo",
+          "category": "Customs",
+          "meaning": "Areca nut wrapped in a betel leaf with lime for chewing. It was offered to guests as a gesture of hospitality."
+        },
+        {
+          "languageCode": "fil",
+          "term": "Buyo",
+          "category": "Kaugalian",
+          "meaning": "Bunga ng areca na binalot sa dahon ng ikmo na may apog. Iniaalok ito sa mga panauhin bilang paggalang."
+        }
+      ]
+    },
+    {
+      "entryId": "botete",
+      "languages": [
+        {
+          "languageCode": "en",
+          "term": "Botete",
+          "category": "Decor",
+          "meaning": "A pufferfish that swells up when threatened. Dried, inflated botete were hung as decorations in Tiago’s house."
+        },
+        {
+          "languageCode": "fil",
+          "term": "Botete",
+          "category": "Palamuti",
+          "meaning": "Isdang lumolobo kapag nanganganib. Sa bahay ni Tiago, may mga pinatuyo at pinalobong botete na nakasabit bilang palamuti."
+        }
+      ]
+    },
+    {
+      "entryId": "our_lady",
+      "languages": [
+        {
+          "languageCode": "en",
+          "term": "Our Lady",
+          "category": "Religion",
+          "meaning": "A Catholic title of devotion for Mary, the mother of Jesus."
+        },
+        {
+          "languageCode": "fil",
+          "term": "Nuestra Señora",
+          "category": "Relihiyon",
+          "meaning": "Katawagan sa Espanyol para sa Mahal na Birheng Maria, ang ina ni Hesus."
+        }
+      ]
+    },
+    {
+      "entryId": "purgatory",
+      "languages": [
+        {
+          "languageCode": "en",
+          "term": "Purgatory",
+          "category": "Religion",
+          "meaning": "In Catholic teaching, the purification of souls before they enter heaven."
+        },
+        {
+          "languageCode": "fil",
+          "term": "Purgatoryo",
+          "category": "Relihiyon",
+          "meaning": "Sa aral ng Simbahang Katolika, ang paglilinis ng mga kaluluwa bago sila makapasok sa langit."
+        }
+      ]
+    },
+    {
+      "entryId": "vice_regal_patron",
+      "languages": [
+        {
+          "languageCode": "en",
+          "term": "Vice-Regal Patron",
+          "category": "Government",
+          "meaning": "A title of the governor-general that gave him authority to act for the Spanish Crown in certain Church matters."
+        },
+        {
+          "languageCode": "fil",
+          "term": "Vice-Real Patrono",
+          "category": "Pamahalaan",
+          "meaning": "Titulo ng gobernador-heneral na nagbigay sa kanya ng kapangyarihang kumatawan sa Korona ng Espanya sa ilang usapin ng Simbahan."
+        }
+      ]
     }
   ]
 }

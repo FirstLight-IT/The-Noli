@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
+using Unity.Cinemachine;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -15,6 +16,7 @@ public sealed class SaveGameManager : MonoBehaviour
     private const string ClassroomActiveSlotPlayerPrefsKeyPrefix =
         "TheNoli.ClassroomSave.ActiveSlot.";
     public const int SaveSlotCount = 3;
+    private const string MansionSceneName = "Mansion";
     public const string QuizSceneName = "ChapterQuiz";
 
     public static SaveGameManager Instance { get; private set; }
@@ -185,10 +187,11 @@ public sealed class SaveGameManager : MonoBehaviour
             out error);
     }
 
-    public static bool TryLoadSlot(int slotNumber, out string error)
+    public static bool TryLoadSlot(
+        int slotNumber, out string error, bool restoreOnSceneLoad = true)
     {
         EnsureInstance();
-        return Instance.TryLoadSlotInternal(slotNumber, out error);
+        return Instance.TryLoadSlotInternal(slotNumber, out error, restoreOnSceneLoad);
     }
 
     public static bool TryOpenClassroomSave(
@@ -232,18 +235,6 @@ public sealed class SaveGameManager : MonoBehaviour
             out error);
     }
 
-    public static bool RestartActiveChapter(out string error)
-    {
-        EnsureInstance();
-        return Instance.RestartActiveChapterInternal(out error);
-    }
-
-    public static bool CanRestartActiveChapter(out string error)
-    {
-        EnsureInstance();
-        return Instance.TryGetRestartableActiveChapter(out _, out error);
-    }
-
     public static bool SaveImmediately(string reason, out string error)
     {
         EnsureInstance();
@@ -252,11 +243,14 @@ public sealed class SaveGameManager : MonoBehaviour
 
     public static void SetManualPause(bool paused)
     {
-        EnsureInstance();
-        Instance.manuallyPaused = paused;
+        // The pause menu can disable after the save manager is destroyed.
+        SaveGameManager manager = Instance;
+        if (manager == null)
+            return;
 
+        manager.manuallyPaused = paused;
         if (!paused)
-            Instance.skipNextPlayTimeFrame = true;
+            manager.skipNextPlayTimeFrame = true;
     }
 
     public static bool BeginNewGame(string chapterId)
@@ -327,7 +321,7 @@ public sealed class SaveGameManager : MonoBehaviour
             return QuizSceneName;
         }
 
-        return "Mansion";
+        return MansionSceneName;
     }
 
     public static bool BeginChapterQuiz(ChapterQuizDefinition quiz, out string error)
@@ -860,46 +854,12 @@ public sealed class SaveGameManager : MonoBehaviour
         string reason = replayCompletedChapter
             ? "ChapterReplayStarted"
             : "ChapterStarted";
-        return ResetChapterAttempt(existingChapter, reason, false, out error);
-    }
-
-    private bool RestartActiveChapterInternal(out string error)
-    {
-        if (!TryGetRestartableActiveChapter(out ChapterSaveData existingChapter, out error))
-            return false;
-
-        return ResetChapterAttempt(existingChapter, "ChapterRestarted", true, out error);
-    }
-
-    private bool TryGetRestartableActiveChapter(
-        out ChapterSaveData chapter,
-        out string error)
-    {
-        chapter = null;
-        if (currentData == null || string.IsNullOrWhiteSpace(currentData.activeChapterId))
-        {
-            error = "No active chapter is available to restart.";
-            return false;
-        }
-
-        if (!TryGetSelectableChapter(currentData.activeChapterId, out chapter, out error))
-            return false;
-
-        if (!string.IsNullOrWhiteSpace(activeClassroomRoomId) && !chapter.completedEver)
-        {
-            error = "Classroom chapters cannot be restarted during their first playthrough.";
-            chapter = null;
-            return false;
-        }
-
-        error = string.Empty;
-        return true;
+        return ResetChapterAttempt(existingChapter, reason, out error);
     }
 
     private bool ResetChapterAttempt(
         ChapterSaveData existingChapter,
         string reason,
-        bool countAsRestart,
         out string error)
     {
         int chapterIndex = currentData.chapters.IndexOf(existingChapter);
@@ -925,9 +885,6 @@ public sealed class SaveGameManager : MonoBehaviour
 
         resetChapter.analytics.sessionCount++;
 
-        if (countAsRestart)
-            resetChapter.analytics.chapterRestarts++;
-
         currentData.chapters[chapterIndex] = resetChapter;
         currentData.activeChapterId = resetChapter.chapterId;
         autosaveRestorePending = false;
@@ -940,13 +897,6 @@ public sealed class SaveGameManager : MonoBehaviour
             resetChapter.analytics.sessionCount = Math.Max(
                 0,
                 resetChapter.analytics.sessionCount - 1);
-
-            if (countAsRestart)
-            {
-                resetChapter.analytics.chapterRestarts = Math.Max(
-                    0,
-                    resetChapter.analytics.chapterRestarts - 1);
-            }
 
             currentData.chapters[chapterIndex] = existingChapter;
             currentData.activeChapterId = previousChapterId;
@@ -1040,7 +990,8 @@ public sealed class SaveGameManager : MonoBehaviour
             return false;
 
         if (HasLoadableSlot(SaveFileService.MinimumSlotNumber))
-            return TryLoadSlotInternal(SaveFileService.MinimumSlotNumber, out error);
+            return TryLoadSlotInternal(
+                SaveFileService.MinimumSlotNumber, out error, restoreOnSceneLoad: false);
 
         createdNewSave = true;
         return BeginNewGameInSlotInternal(
@@ -1085,7 +1036,8 @@ public sealed class SaveGameManager : MonoBehaviour
         return true;
     }
 
-    private bool TryLoadSlotInternal(int slotNumber, out string error)
+    private bool TryLoadSlotInternal(
+        int slotNumber, out string error, bool restoreOnSceneLoad = true)
     {
         if (!TryValidateSlotNumber(slotNumber, out error))
             return false;
@@ -1110,7 +1062,7 @@ public sealed class SaveGameManager : MonoBehaviour
         ActivateSlot(slotNumber);
         currentData = loadedData;
         RestoreJournal(currentData.journal);
-        autosaveRestorePending = !string.Equals(
+        autosaveRestorePending = restoreOnSceneLoad && !string.Equals(
             SceneManager.GetActiveScene().name,
             QuizSceneName,
             StringComparison.Ordinal);
@@ -1385,6 +1337,10 @@ public sealed class SaveGameManager : MonoBehaviour
         if (!autosaveRestorePending || currentData == null)
             return;
 
+        bool isQuizScene = string.Equals(scene.name, QuizSceneName, StringComparison.Ordinal);
+        if (!isQuizScene && !string.Equals(scene.name, MansionSceneName, StringComparison.Ordinal))
+            return;
+
         ChapterSaveData activeChapter = currentData.FindChapter(
             currentData.activeChapterId);
 
@@ -1397,7 +1353,7 @@ public sealed class SaveGameManager : MonoBehaviour
             return;
         }
 
-        if (string.Equals(scene.name, QuizSceneName, StringComparison.Ordinal))
+        if (isQuizScene)
         {
             autosaveRestorePending = false;
             QueueAutosave("GameLoaded");
@@ -1434,6 +1390,7 @@ public sealed class SaveGameManager : MonoBehaviour
         {
             RestoreMissions(activeChapter, chapterController.ActiveChapter);
             RestoreCheckpoint(activeChapter, scene);
+            RestoreFixedRoutes(activeChapter, scene);
         }
         finally
         {
@@ -1465,6 +1422,25 @@ public sealed class SaveGameManager : MonoBehaviour
         }
     }
 
+    private static void RestoreFixedRoutes(ChapterSaveData chapter, Scene loadedScene)
+    {
+        foreach (NPCFixedRouteSaveData progress in chapter.activeNpcRoutes)
+        {
+            if (progress == null || string.IsNullOrWhiteSpace(progress.npcId) ||
+                !NPC.TryGetById(progress.npcId, out NPC npc) ||
+                npc.gameObject.scene != loadedScene)
+            {
+                continue;
+            }
+
+            if (!npc.TryGetComponent(out NPCFixedRoute route) || !route.TryRestoreProgress(progress))
+            {
+                Debug.LogWarning(
+                    $"Could not resume fixed route '{progress.routeId}' for NPC '{progress.npcId}'.", npc);
+            }
+        }
+    }
+
     private void RestoreCheckpoint(ChapterSaveData chapter, Scene loadedScene)
     {
         ChapterCheckpointSaveData checkpoint = chapter.checkpoint;
@@ -1489,19 +1465,29 @@ public sealed class SaveGameManager : MonoBehaviour
         }
 
         Vector2 savedPosition = checkpoint.position.ToVector2();
-        Rigidbody2D playerBody = PlayerCharacter.Instance.GetComponent<Rigidbody2D>();
-
-        if (playerBody != null)
+        Transform playerTransform = PlayerCharacter.Instance.transform;
+        if (PlayerCharacter.Instance.TryGetComponent(out Rigidbody2D playerBody))
         {
             playerBody.linearVelocity = Vector2.zero;
             playerBody.position = savedPosition;
         }
-        else
-        {
-            PlayerCharacter.Instance.transform.position = savedPosition;
-        }
 
+        // Update the follow pivot immediately, even before the first physics step.
+        playerTransform.position = new Vector3(
+            savedPosition.x, savedPosition.y, playerTransform.position.z);
         Physics2D.SyncTransforms();
+
+        // The brain may not have selected its live camera yet during scene loading.
+        foreach (CinemachineCamera camera in FindObjectsByType<CinemachineCamera>())
+        {
+            Transform follow = camera.Follow;
+            if (camera.gameObject.scene == loadedScene &&
+                follow != null &&
+                (follow == playerTransform || follow.IsChildOf(playerTransform)))
+            {
+                camera.PreviousStateIsValid = false;
+            }
+        }
     }
 
     private void RecordPlayerDoorTransitionInternal()
@@ -1688,6 +1674,7 @@ public sealed class SaveGameManager : MonoBehaviour
         CaptureJournal(currentData);
         CaptureMissions(currentData);
         CaptureCheckpoint(currentData);
+        CaptureFixedRoutes();
         CapturePlayerCharacter(currentData);
         currentData.Normalize();
     }
@@ -1696,6 +1683,29 @@ public sealed class SaveGameManager : MonoBehaviour
     {
         CaptureCommonState();
         return currentData.GetOrCreateChapter(currentData.activeChapterId);
+    }
+
+    private void CaptureFixedRoutes()
+    {
+        Scene scene = SceneManager.GetActiveScene();
+        if (autosaveRestorePending || scene.name != MansionSceneName ||
+            ChapterController.Instance?.ActiveChapter == null)
+        {
+            return;
+        }
+
+        ChapterSaveData chapter = currentData.GetOrCreateChapter(currentData.activeChapterId);
+        chapter.activeNpcRoutes.Clear();
+
+        foreach (NPCFixedRoute route in FindObjectsByType<NPCFixedRoute>())
+        {
+            if (route.gameObject.scene != scene)
+                continue;
+
+            NPCFixedRouteSaveData progress = route.CaptureProgress();
+            if (progress != null)
+                chapter.activeNpcRoutes.Add(progress);
+        }
     }
 
     private static void CapturePlayerCharacter(GameSaveData saveData)

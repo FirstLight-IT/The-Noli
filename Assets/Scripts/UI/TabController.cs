@@ -1,10 +1,19 @@
 using UnityEngine;
+using UnityEngine.UI;
 
 public class TabController : MonoBehaviour
 {
-    [SerializeField] GameObject[] pages;
+    [SerializeField] private GameObject[] pages;
+    [SerializeField] private Sprite inactiveTabSprite;
+    [SerializeField] private Sprite activeTabSprite;
+    [SerializeField] private Image[] tabImages = System.Array.Empty<Image>();
 
-   public void ActivateTab(int tabNo)
+    private void OnEnable()
+    {
+        RefreshTabSprites();
+    }
+
+    public void ActivateTab(int tabNo)
     {
         if (tabNo < 0 || tabNo >= pages.Length)
         {
@@ -12,14 +21,20 @@ public class TabController : MonoBehaviour
             return;
         }
 
-        for(int i = 0; i < pages.Length; i++)
+        foreach (GameObject page in pages)
         {
-            pages[i].SetActive(false);
+            page.SetActive(false);
         }
 
         pages[tabNo].SetActive(true);
+        RefreshTabSprites();
     }
-   
 
-
+    private void RefreshTabSprites()
+    {
+        for (int i = 0; i < Mathf.Min(tabImages.Length, pages.Length); i++)
+        {
+            tabImages[i].sprite = pages[i].activeSelf ? activeTabSprite : inactiveTabSprite;
+        }
+    }
 }

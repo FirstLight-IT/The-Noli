@@ -8,10 +8,11 @@ public class Artifact : MonoBehaviour, IInteractable
 
     public static event Action<string> OnArtifactInteracted;
     public static event Action<ArtifactInfoSO> OnArtifactUnlocked;
-    public static event Action<ArtifactInfoSO> OnArtifactPassed;
+    public static event Action<Artifact> OnArtifactPassed;
     public static event Action<int> OnArtifactCatalogAvailable;
     
-    public bool beenInteracted { get; private set; }
+    public bool beenInteracted => JournalUnlockRegistry.IsUnlocked(
+        JournalUnlockRegistry.ArtifactCollection, ArtifactID);
     public string ArtifactID => artifactData != null ? artifactData.ArtifactID : string.Empty;
     public string RoomID => artifactData != null ? artifactData.RoomID : string.Empty;
     public ArtifactInfoSO ArtifactData => artifactData;
@@ -59,7 +60,6 @@ public class Artifact : MonoBehaviour, IInteractable
 
         artifactInstances.Add(this);
         OnArtifactCatalogAvailable?.Invoke(artifactData.TotalArtifactCount);
-        beenInteracted = JournalUnlockRegistry.IsUnlocked("artifacts", ArtifactID);
     }
 
     void OnDisable()
@@ -105,7 +105,6 @@ public class Artifact : MonoBehaviour, IInteractable
             return false;
         }
 
-        int matchingInstanceCount = 0;
 
         foreach (Artifact instance in artifactInstances)
         {
@@ -115,7 +114,6 @@ public class Artifact : MonoBehaviour, IInteractable
                 continue;
             }
 
-            matchingInstanceCount++;
 
             // Entity IDs give duplicate scene objects a stable ordering for the
             // duration of a play session instead of depending on HashSet iteration.
@@ -123,14 +121,6 @@ public class Artifact : MonoBehaviour, IInteractable
                 EntityId.ToULong(instance.GetEntityId()) <
                 EntityId.ToULong(artifact.GetEntityId()))
                 artifact = instance;
-        }
-
-        if (matchingInstanceCount > 1)
-        {
-            Debug.LogWarning(
-                $"Found {matchingInstanceCount} active artifacts with ID '{id}' in room " +
-                $"'{roomID}'. Using {artifact.gameObject.name}; artifact IDs should be unique.",
-                artifact);
         }
 
         return artifact != null;
@@ -177,12 +167,8 @@ public class Artifact : MonoBehaviour, IInteractable
 
         public void setInteracted()
         {
-            if (beenInteracted)
-                return;
-
-            beenInteracted = true;
-            JournalUnlockRegistry.Unlock("artifacts", ArtifactID);
-            OnArtifactUnlocked?.Invoke(artifactData);
+            if (JournalUnlockRegistry.Unlock(JournalUnlockRegistry.ArtifactCollection, ArtifactID))
+                OnArtifactUnlocked?.Invoke(artifactData);
         }
 
         public bool canInteract()
@@ -195,7 +181,7 @@ public class Artifact : MonoBehaviour, IInteractable
             if (!beenInteracted)
             {
                 counter++; 
-                OnArtifactPassed?.Invoke(artifactData);
+                OnArtifactPassed?.Invoke(this);
             }
                
             return counter;

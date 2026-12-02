@@ -42,12 +42,23 @@ public sealed class GreetingEtiquetteMinigame : MonoBehaviour
     [SerializeField] private TMP_Text sequenceLengthText;
     [SerializeField] private TMP_Text instructionText;
     [SerializeField] private TMP_Text feedbackText;
+    [SerializeField] private TMP_Text inputHint;
     [SerializeField] private GameObject resultPanel;
     [SerializeField] private TMP_Text resultTitleText;
     [SerializeField] private TMP_Text resultBodyText;
 
+    [Header("Character Visuals")]
+    [SerializeField] private GreetingEtiquetteCharacterVisual playerVisual;
+    [SerializeField] private GreetingEtiquetteCharacterVisual gentlemanVisual;
+
+    [Header("Sound Effects")]
+    [SerializeField] private AudioClip successClip;
+    [SerializeField] private AudioClip failClip;
+
     [Header("Events")]
     [SerializeField] private UnityEvent onGameCompleted;
+
+    private AudioVolumeSource resultAudio;
 
     private readonly List<GreetingEtiquetteInput> currentSequence = new List<GreetingEtiquetteInput>();
     private readonly Color idleColor = new Color(0.20f, 0.16f, 0.27f);
@@ -87,6 +98,14 @@ public sealed class GreetingEtiquetteMinigame : MonoBehaviour
         }
 
         random = new System.Random();
+        TMP_Text qLabel = qKey.GetComponentInChildren<TMP_Text>(true);
+        TMP_Text eLabel = eKey.GetComponentInChildren<TMP_Text>(true);
+        if (qLabel != null)
+            qLabel.text = MinigameInputLabels.Q;
+        if (eLabel != null)
+            eLabel.text = MinigameInputLabels.E;
+        if (inputHint != null && MinigameInputLabels.UsesTouch)
+            inputHint.text = "Touch: Arrow buttons + A / B";
     }
 
     private void Start() => ShowStartPrompt();
@@ -145,7 +164,9 @@ public sealed class GreetingEtiquetteMinigame : MonoBehaviour
                     BeginPlayerInput();
                 break;
             case GamePhase.ShowingRoundFeedback:
-                if (retryCurrentRound)
+                if (currentRoundIndex >= combinationsToComplete)
+                    FinishGame();
+                else if (retryCurrentRound)
                     SchedulePlayback(true);
                 else
                     BeginRound();
@@ -165,6 +186,8 @@ public sealed class GreetingEtiquetteMinigame : MonoBehaviour
         }
 
         waitingForStart = false;
+        playerVisual?.ResetPose();
+        gentlemanVisual?.ResetPose();
         currentRoundIndex = 0;
         playerInputIndex = 0;
         inputFlashRemaining = 0f;
@@ -183,10 +206,9 @@ public sealed class GreetingEtiquetteMinigame : MonoBehaviour
         GreetingEtiquetteInput expected = currentSequence[playerInputIndex];
         if (input != expected)
         {
+            AudioVolumeSource.PlayMinigameFeedback(gameObject, ref resultAudio, failClip);
             FlashInput(input, incorrectColor);
-            retryCurrentRound = true;
-            phase = GamePhase.ShowingRoundFeedback;
-            phaseRemaining = roundFeedbackSeconds;
+            BeginRoundFeedback(agreed: false);
             SetFeedback("Not quite. Watch the same greeting again.", incorrectColor);
             instructionText.text = "Sequence interrupted";
             return;
@@ -197,20 +219,19 @@ public sealed class GreetingEtiquetteMinigame : MonoBehaviour
         SetFeedback($"{playerInputIndex} / {currentSequence.Count}", correctColor);
 
         if (playerInputIndex < currentSequence.Count)
-            return;
-
-        currentRoundIndex++;
-        if (currentRoundIndex >= combinationsToComplete)
         {
-            FinishGame();
+            if (playerInputIndex == 1)
+                playerVisual?.Talk();
             return;
         }
 
-        retryCurrentRound = false;
-        phase = GamePhase.ShowingRoundFeedback;
-        phaseRemaining = roundFeedbackSeconds;
+        currentRoundIndex++;
+        AudioVolumeSource.PlayMinigameFeedback(gameObject, ref resultAudio, successClip);
+        BeginRoundFeedback(agreed: true);
         instructionText.text = "Greeting returned correctly";
-        SetFeedback("Correct! Prepare for the next greeting.", correctColor);
+        SetFeedback(currentRoundIndex >= combinationsToComplete
+            ? "Perfect recall."
+            : "Correct! Prepare for the next greeting.", correctColor);
         RefreshProgress();
     }
 
@@ -249,6 +270,7 @@ public sealed class GreetingEtiquetteMinigame : MonoBehaviour
 
     private void BeginNextHighlight()
     {
+        gentlemanVisual?.Talk();
         activeVisualInput = currentSequence[playbackIndex++];
         SetKeyColor(activeVisualInput, playbackColor);
         hasActiveVisual = true;
@@ -258,10 +280,24 @@ public sealed class GreetingEtiquetteMinigame : MonoBehaviour
 
     private void BeginPlayerInput()
     {
+        gentlemanVisual?.ResetPose();
         phase = GamePhase.AwaitingInput;
         playerInputIndex = 0;
         instructionText.text = "Repeat the greeting in the same order";
         SetFeedback($"0 / {currentSequence.Count}", Color.white);
+    }
+
+    private void BeginRoundFeedback(bool agreed)
+    {
+        // End any input speech even if the player has no reaction clip assigned.
+        float playerReaction = playerVisual != null ? playerVisual.React(agreed) : 0f;
+        if (playerReaction <= 0f)
+            playerVisual?.ResetPose();
+
+        float gentlemanReaction = gentlemanVisual != null ? gentlemanVisual.React(agreed) : 0f;
+        retryCurrentRound = !agreed;
+        phase = GamePhase.ShowingRoundFeedback;
+        phaseRemaining = Mathf.Max(roundFeedbackSeconds, Mathf.Max(playerReaction, gentlemanReaction));
     }
 
     private void FinishGame()
@@ -277,7 +313,7 @@ public sealed class GreetingEtiquetteMinigame : MonoBehaviour
         if (resultTitleText != null)
             resultTitleText.text = "ETIQUETTE MASTERED";
         if (resultBodyText != null)
-            resultBodyText.text = "Congratulations! You remembered and returned all five greeting patterns.\n\nPress E or RETURN to continue.";
+            resultBodyText.text = "Congratulations! You remembered and returned all five greeting patterns.\n\n" + MinigameInputLabels.ReturnPrompt();
         SetActionButtonLabel("RETURN");
         onGameCompleted?.Invoke();
     }
@@ -290,7 +326,7 @@ public sealed class GreetingEtiquetteMinigame : MonoBehaviour
         if (resultTitleText != null)
             resultTitleText.text = "GREETING ETIQUETTE";
         if (resultBodyText != null)
-            resultBodyText.text = "Watch each greeting pattern, then repeat it in order.\n\nPress E or START to begin.";
+            resultBodyText.text = "Watch each greeting pattern, then repeat it in order.\n\n" + MinigameInputLabels.StartPrompt();
         SetActionButtonLabel("START");
     }
 

@@ -21,6 +21,7 @@ public class NPCMovementMissionStep : MissionStep
 
     private readonly Dictionary<NPCFixedRoute, Action> routeCompletedHandlers = new();
     private readonly HashSet<NPCFixedRoute> pendingRoutes = new();
+    private readonly HashSet<string> completedNpcIds = new(StringComparer.OrdinalIgnoreCase);
 
     void OnDisable()
     {
@@ -155,10 +156,39 @@ public class NPCMovementMissionStep : MissionStep
             FinishStep();
     }
 
+    public override MissionStepProgressSaveData CaptureProgress()
+    {
+        return new MissionStepProgressSaveData { completedTargetIds = new List<string>(completedNpcIds) };
+    }
+
+    protected override void RestoreProgress(MissionStepProgressSaveData savedProgress)
+    {
+        if (savedProgress.completedTargetIds == null || savedProgress.completedTargetIds.Count == 0)
+            return;
+
+        HashSet<string> savedCompletedNpcIds = new(
+            savedProgress.completedTargetIds, StringComparer.OrdinalIgnoreCase);
+
+        foreach (MovementTarget target in movementTargets)
+        {
+            if (savedCompletedNpcIds.Contains(target.npcId) &&
+                NPC.TryGetById(target.npcId, out NPC npc) &&
+                npc.TryGetComponent(out NPCFixedRoute route) &&
+                pendingRoutes.Contains(route) &&
+                route.TryApplyCompletedRoute(target.routeId))
+            {
+                HandleRouteCompleted(route);
+            }
+        }
+    }
+
     private void HandleRouteCompleted(NPCFixedRoute completedRoute)
     {
         if (!pendingRoutes.Remove(completedRoute))
             return;
+
+        if (completedRoute.TryGetComponent(out NPC npc))
+            completedNpcIds.Add(npc.NpcID);
 
         if (routeCompletedHandlers.Remove(completedRoute, out Action handler))
             completedRoute.RouteCompleted -= handler;

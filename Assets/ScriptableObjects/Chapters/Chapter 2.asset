@@ -16,7 +16,7 @@ MonoBehaviour:
   chapterId: chapter_2
   contentAvailable: 1
   playerCharacter: {fileID: 11400000, guid: 267694db082408048a4a501f49cdbe66, type: 2}
-  openingNarration: {fileID: 0}
+  openingNarration: {fileID: 11400000, guid: d0f210a9fc424433aa02b121344398a2, type: 2}
   missions:
   - {fileID: 11400000, guid: 23705c7b1025c674e81ac893e3d61a5f, type: 2}
   - {fileID: 11400000, guid: 1bfd5a1626c0c5847b6b95cd6843e17f, type: 2}
@@ -30,4 +30,4 @@ MonoBehaviour:
   finalMission: {fileID: 11400000, guid: c5cb80b0c6d97064ca8071608acd6643, type: 2}
   completionQuizJson: {fileID: 4900000, guid: 0f8d46841b2a4abc9841c2c4b8f59e77, type: 3}
   quizSceneName: ChapterQuiz
-  glossary: {fileID: 0}
+  glossary: {fileID: 11400000, guid: 4f6f4765224445c18e975338084f207e, type: 2}

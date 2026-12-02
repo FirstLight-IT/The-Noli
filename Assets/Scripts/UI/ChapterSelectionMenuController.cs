@@ -50,7 +50,7 @@ public sealed class ChapterSelectionMenuController : MonoBehaviour
             return false;
         }
 
-        if (!SaveGameManager.TryLoadSlot(slotNumber, out error))
+        if (!SaveGameManager.TryLoadSlot(slotNumber, out error, restoreOnSceneLoad: false))
             return false;
 
         ShowLoadedSave(

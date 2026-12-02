@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 1,
+  "defaultLanguageCode": "en",
+  "entries": [
+    {
+      "entryId": "tinola",
+      "languages": [
+        {
+          "languageCode": "en",
+          "term": "Tinola",
+          "category": "Food",
+          "meaning": "The chicken soup Tiago serves to welcome Ibarra home. In this scene, it’s cooked with bottle gourd."
+        },
+        {
+          "languageCode": "fil",
+          "term": "Tinola",
+          "category": "Pagkain",
+          "meaning": "Sabaw ng manok na inihanda ni Kapitan Tiago sa pagbabalik ni Ibarra. Sa hapunang ito, niluto ito na may upo."
+        }
+      ]
+    },
+    {
+      "entryId": "tureen",
+      "languages": [
+        {
+          "languageCode": "en",
+          "term": "Tureen",
+          "category": "Tableware",
+          "meaning": "A large, covered serving dish for soup or stew."
+        },
+        {
+          "languageCode": "fil",
+          "term": "Tureen",
+          "category": "Kagamitan sa Hapag",
+          "meaning": "Malaking mangkok na may takip na ginagamit sa paghahain ng sabaw o nilaga."
+        }
+      ]
+    },
+    {
+      "entryId": "peninsula",
+      "languages": [
+        {
+          "languageCode": "en",
+          "term": "Peninsula",
+          "category": "Geography",
+          "meaning": "In Doña Victorina’s conversation, “the Peninsula” refers to mainland Spain."
+        },
+        {
+          "languageCode": "fil",
+          "term": "Peninsula",
+          "category": "Heograpiya",
+          "meaning": "Sa usapan ni Doña Victorina, tumutukoy ito sa pangunahing lupain ng Espanya sa Europa."
+        }
+      ]
+    },
+    {
+      "entryId": "confessor",
+      "languages": [
+        {
+          "languageCode": "en",
+          "term": "Confessor",
+          "category": "Religion",
+          "meaning": "A priest who hears someone’s confession. Damaso was the late lady’s confessor."
+        },
+        {
+          "languageCode": "fil",
+          "term": "Kumpesor",
+          "category": "Relihiyon",
+          "meaning": "Paring nakikinig sa pangungumpisal. Si Padre Damaso ang kumpesor ng yumaong ginang."
+        }
+      ]
+    },
+    {
+      "entryId": "zaguan",
+      "languages": [
+        {
+          "languageCode": "en",
+          "term": "Zaguán",
+          "category": "Architecture",
+          "meaning": "The entrance hall on the ground floor of a house. In Tiago’s mansion, the staircase to the main floor begins here."
+        },
+        {
+          "languageCode": "fil",
+          "term": "Zaguán",
+          "category": "Arkitektura",
+          "meaning": "Bulwagan sa pasukan ng bahay. Sa mansiyon ni Kapitan Tiago, narito ang hagdan paakyat sa pangunahing palapag."
+        }
+      ]
+    }
+  ]
+}

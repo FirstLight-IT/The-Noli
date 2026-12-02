@@ -34,7 +34,7 @@ PrefabInstance:
       objectReference: {fileID: 1575749238, guid: 967548960ea08c1408e13732a8d89b38, type: 3}
     - target: {fileID: 2679655459794864117, guid: 6b77bf7bf5a0be941869efce0ab20e1f, type: 3}
       propertyPath: m_SortingOrder
-      value: 141
+      value: 151
       objectReference: {fileID: 0}
     - target: {fileID: 2679655459794864117, guid: 6b77bf7bf5a0be941869efce0ab20e1f, type: 3}
       propertyPath: m_WasSpriteAssigned
@@ -43,6 +43,14 @@ PrefabInstance:
     - target: {fileID: 3218877588243375966, guid: 6b77bf7bf5a0be941869efce0ab20e1f, type: 3}
       propertyPath: m_Name
       value: NPC_BlondMan Variant
+      objectReference: {fileID: 0}
+    - target: {fileID: 4453196482494511928, guid: 6b77bf7bf5a0be941869efce0ab20e1f, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0.383
+      objectReference: {fileID: 0}
+    - target: {fileID: 4453196482494511928, guid: 6b77bf7bf5a0be941869efce0ab20e1f, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 3.202
       objectReference: {fileID: 0}
     - target: {fileID: 5711294660739271175, guid: 6b77bf7bf5a0be941869efce0ab20e1f, type: 3}
       propertyPath: m_LocalPosition.x

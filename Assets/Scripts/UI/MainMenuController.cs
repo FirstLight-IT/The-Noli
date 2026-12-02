@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -8,11 +9,15 @@ using UnityEngine.UI;
 public sealed class MainMenuController : MonoBehaviour
 {
     private const string MansionSceneName = "Mansion";
+    private const float LoadingLogoDegreesPerSecond = 120f;
+    private const float MinimumLoadingLogoTimeOnBlack = 0.25f;
+    private const float MaxLoadingLogoFrameTime = 1f / 30f;
 
     [SerializeField] private Button newGameButton;
     [SerializeField] private Button loadGameButton;
     [SerializeField] private ChapterSelectionMenuController chapterSelectionMenuController;
     [SerializeField] private string newGameChapterId = "chapter_1";
+    [SerializeField] private RectTransform loadingLogo;
 
     private bool isLoading;
 
@@ -280,6 +285,12 @@ public sealed class MainMenuController : MonoBehaviour
 
     private void BeginSceneTransition(string sceneName)
     {
+        if (sceneName == MansionSceneName)
+        {
+            StartCoroutine(LoadMansion());
+            return;
+        }
+
         void LoadTargetScene() => LoadScene(sceneName);
 
         if (ScreenFade.Instance == null ||
@@ -287,6 +298,72 @@ public sealed class MainMenuController : MonoBehaviour
         {
             LoadTargetScene();
         }
+    }
+
+    private IEnumerator LoadMansion()
+    {
+        ScreenFade fade = ScreenFade.Instance;
+        bool fadeReachedBlack = false;
+        if (fade == null || !fade.BeginFadeOut(() => fadeReachedBlack = true))
+        {
+            fade = null;
+            fadeReachedBlack = true;
+        }
+
+        if (loadingLogo != null)
+        {
+            loadingLogo.localRotation = Quaternion.identity;
+            loadingLogo.gameObject.SetActive(true);
+        }
+
+        // Show real movement on black before the scene load can stall the frame.
+        float timeOnBlack = 0f;
+        while (!fadeReachedBlack ||
+               (fade != null && loadingLogo != null && timeOnBlack < MinimumLoadingLogoTimeOnBlack))
+        {
+            yield return null;
+            float frameTime = Mathf.Min(Time.unscaledDeltaTime, MaxLoadingLogoFrameTime);
+            RotateLoadingLogo(frameTime);
+            if (fadeReachedBlack)
+                timeOnBlack += frameTime;
+        }
+
+        yield return null;
+        ClearEditorSelection();
+        AsyncOperation loadOperation = null;
+        try
+        {
+            loadOperation = SceneManager.LoadSceneAsync(MansionSceneName);
+        }
+        catch (System.Exception exception)
+        {
+            Debug.LogException(exception, this);
+        }
+
+        if (loadOperation == null)
+        {
+            if (loadingLogo != null)
+                loadingLogo.gameObject.SetActive(false);
+            if (fade != null)
+                fade.BeginFadeIn();
+
+            isLoading = false;
+            RefreshButtons();
+            yield break;
+        }
+
+        while (!loadOperation.isDone)
+        {
+            // Keep a loading hitch from turning into a jump in the logo's rotation.
+            RotateLoadingLogo(Mathf.Min(Time.unscaledDeltaTime, MaxLoadingLogoFrameTime));
+            yield return null;
+        }
+    }
+
+    private void RotateLoadingLogo(float frameTime)
+    {
+        if (loadingLogo != null)
+            loadingLogo.Rotate(0f, 0f, -LoadingLogoDegreesPerSecond * frameTime);
     }
 
     public void RefreshButtons()
@@ -331,12 +408,16 @@ public sealed class MainMenuController : MonoBehaviour
 
     private static void LoadScene(string sceneName)
     {
+        ClearEditorSelection();
+        SceneManager.LoadScene(sceneName);
+    }
+
+    private static void ClearEditorSelection()
+    {
 #if UNITY_EDITOR
         // Unity's UGUI layout preview can retain the selected menu object after
         // its scene is unloaded, producing an editor-only MissingReferenceException.
         UnityEditor.Selection.activeObject = null;
 #endif
-
-        SceneManager.LoadScene(sceneName);
     }
 }

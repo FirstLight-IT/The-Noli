@@ -12,7 +12,9 @@ public class ArtifactDialogueController : MonoBehaviour
     [SerializeField] private GameObject dialoguePanel;
     [SerializeField] private TMP_Text artifactNameText;
     [SerializeField] private TMP_Text descriptionText;
+    [SerializeField] private TMP_Text landscapeDescriptionText;
     [SerializeField] private Image artifactImage;
+    [SerializeField] private Image photoBackground;
 
     [Header("Optional Page UI")]
     [SerializeField] private TMP_Text pageNumberText;
@@ -21,6 +23,7 @@ public class ArtifactDialogueController : MonoBehaviour
     [SerializeField] private Button closeButton;
 
     private ArtifactInfoSO activeArtifact;
+    private TMP_Text activeDescriptionText;
     private bool announceArtifactUnlockOnClose;
     private int currentPageIndex;
 
@@ -90,10 +93,25 @@ public class ArtifactDialogueController : MonoBehaviour
         dialoguePanel.SetActive(true);
         artifactNameText.SetText(activeArtifact.DisplayName);
 
+        Sprite image = activeArtifact.Image;
+        string artifactId = activeArtifact.ArtifactID;
+        bool usePhotoBackground = photoBackground != null && image != null && activeArtifact.HasFramedArtwork;
+
+        if (photoBackground != null)
+            photoBackground.overrideSprite = usePhotoBackground ? image : null;
+
+        bool useLandscapeDescription = usePhotoBackground && landscapeDescriptionText != null &&
+            (artifactId == "artifact_painting_thedeathofthejust" ||
+             artifactId == "artifact_painting_thedeathofthesinner");
+        activeDescriptionText = useLandscapeDescription ? landscapeDescriptionText : descriptionText;
+        descriptionText.enabled = !useLandscapeDescription;
+        if (landscapeDescriptionText != null)
+            landscapeDescriptionText.enabled = useLandscapeDescription;
+
         if (artifactImage != null)
         {
-            artifactImage.sprite = activeArtifact.Image;
-            artifactImage.enabled = activeArtifact.Image != null;
+            artifactImage.sprite = usePhotoBackground ? null : image;
+            artifactImage.enabled = !usePhotoBackground && image != null;
         }
 
         RefreshPage();
@@ -135,11 +153,15 @@ public class ArtifactDialogueController : MonoBehaviour
         if (artifactNameText != null)
             artifactNameText.SetText(string.Empty);
 
-        if (descriptionText != null)
-            descriptionText.SetText(string.Empty);
+        if (activeDescriptionText != null)
+            activeDescriptionText.SetText(string.Empty);
+        activeDescriptionText = null;
 
         if (pageNumberText != null)
             pageNumberText.SetText(string.Empty);
+
+        if (photoBackground != null)
+            photoBackground.overrideSprite = null;
 
         if (artifactImage != null)
         {
@@ -157,7 +179,7 @@ public class ArtifactDialogueController : MonoBehaviour
     private void RefreshPage()
     {
         int pageCount = activeArtifact.Description.Length;
-        descriptionText.SetText(activeArtifact.Description[currentPageIndex]);
+        activeDescriptionText.SetText(activeArtifact.Description[currentPageIndex]);
 
         if (pageNumberText != null)
             pageNumberText.SetText($"{currentPageIndex + 1} / {pageCount}");

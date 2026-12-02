@@ -22,22 +22,31 @@ public sealed class ChapterLanguageContent
     public string languageCode = string.Empty;
     public string chapterLabel = string.Empty;
     public string title = string.Empty;
+    public string reflectionHeading = string.Empty;
+    public string reflection = string.Empty;
 }
 
 public static class ChapterLocalizationJson
 {
     private static readonly Dictionary<TextAsset, ChapterLocalizationDatabase> Cache = new();
 
-    public static ChapterLanguageContent Resolve(TextAsset asset, string chapterId, string languageCode)
+    public static ChapterLanguageContent Resolve(TextAsset asset, string chapterId, string languageCode) =>
+        Resolve(asset, chapterId, languageCode, content => !string.IsNullOrWhiteSpace(content?.chapterLabel));
+
+    public static ChapterLanguageContent ResolveReflection(TextAsset asset, string chapterId, string languageCode) =>
+        Resolve(asset, chapterId, languageCode, content => !string.IsNullOrWhiteSpace(content?.reflection));
+
+    private static ChapterLanguageContent Resolve(
+        TextAsset asset, string chapterId, string languageCode, Predicate<ChapterLanguageContent> usable)
     {
         ChapterLocalizationDatabase database = Load(asset);
         ChapterJsonEntry entry = database?.chapters?.Find(item =>
             item != null && string.Equals(item.chapterId, chapterId, StringComparison.Ordinal));
         if (entry?.languages == null) return null;
         ChapterLanguageContent requested = Find(entry, languageCode);
-        if (Usable(requested)) return requested;
+        if (usable(requested)) return requested;
         ChapterLanguageContent fallback = Find(entry, database.defaultLanguageCode);
-        return Usable(fallback) ? fallback : entry.languages.Find(Usable);
+        return usable(fallback) ? fallback : entry.languages.Find(usable);
     }
 
     private static ChapterLocalizationDatabase Load(TextAsset asset)
@@ -54,9 +63,6 @@ public static class ChapterLocalizationJson
     private static ChapterLanguageContent Find(ChapterJsonEntry entry, string code) =>
         string.IsNullOrWhiteSpace(code) ? null : entry.languages.Find(language =>
             language != null && string.Equals(language.languageCode, code, StringComparison.OrdinalIgnoreCase));
-
-    private static bool Usable(ChapterLanguageContent content) =>
-        content != null && !string.IsNullOrWhiteSpace(content.chapterLabel);
 }
 
 [CreateAssetMenu(fileName = "New Chapter", menuName = "The Noli/Chapter")]
@@ -85,6 +91,8 @@ public sealed class ChapterDataSO : ScriptableObject
     [Header("Completion Quiz")]
     [SerializeField] private MissionInfoSO finalMission;
     [SerializeField] private TextAsset completionQuizJson;
+    [Tooltip("Fade to black when the final mission ends, then show the chapter completion card before the quiz.")]
+    [SerializeField] private bool fadeDirectlyToQuiz;
     [SerializeField] private string quizSceneName = SaveGameManager.QuizSceneName;
 
     [Header("Journal")]
@@ -104,7 +112,10 @@ public sealed class ChapterDataSO : ScriptableObject
     public MissionInfoSO FinalMission => finalMission;
     public string StartingMissionId => startingMission != null ? startingMission.MissionId : string.Empty;
     public string FinalMissionId => finalMission != null ? finalMission.MissionId : string.Empty;
+    public ChapterLanguageContent LocalizedReflection =>
+        ChapterLocalizationJson.ResolveReflection(localizedDataJson, chapterId, GameLanguage.CurrentCode);
     public TextAsset CompletionQuizJson => completionQuizJson;
+    public bool FadeDirectlyToQuiz => fadeDirectlyToQuiz;
     public string QuizSceneName => string.IsNullOrWhiteSpace(quizSceneName)
         ? SaveGameManager.QuizSceneName
         : quizSceneName;

@@ -1,0 +1,16 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 66e889cd833be6a47951cdc2581c842a, type: 3}
+  m_Name: C2 Opening Narration
+  m_EditorClassIdentifier: Assembly-CSharp::NarrationSequenceSO
+  localizedDataJson: {fileID: 4900000, guid: 3e117c3be3304df28e3b795212def9b6, type: 3}
+  narrationId: c2_opening_narration

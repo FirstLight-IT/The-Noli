@@ -9,7 +9,7 @@
   "answerKey": [
     {
       "questionId": "ch3_q01",
-      "correctOptionId": "choice_2"
+      "correctOptionId": "choice_4"
     },
     {
       "questionId": "ch3_q02",
@@ -17,47 +17,47 @@
     },
     {
       "questionId": "ch3_q03",
-      "correctOptionId": "choice_2"
+      "correctOptionId": "choice_3"
     },
     {
       "questionId": "ch3_q04",
-      "correctOptionId": "choice_2"
-    },
-    {
-      "questionId": "ch3_q05",
       "correctOptionId": "choice_4"
     },
     {
-      "questionId": "ch3_q06",
+      "questionId": "ch3_q05",
       "correctOptionId": "choice_2"
+    },
+    {
+      "questionId": "ch3_q06",
+      "correctOptionId": "choice_3"
     },
     {
       "questionId": "ch3_q07",
-      "correctOptionId": "choice_3"
-    },
-    {
-      "questionId": "ch3_q08",
-      "correctOptionId": "choice_2"
-    },
-    {
-      "questionId": "ch3_q09",
-      "correctOptionId": "choice_3"
-    },
-    {
-      "questionId": "ch3_q10",
-      "correctOptionId": "choice_2"
-    },
-    {
-      "questionId": "ch3_q11",
       "correctOptionId": "choice_1"
     },
     {
-      "questionId": "ch3_q12",
+      "questionId": "ch3_q08",
+      "correctOptionId": "choice_4"
+    },
+    {
+      "questionId": "ch3_q09",
       "correctOptionId": "choice_2"
     },
     {
+      "questionId": "ch3_q10",
+      "correctOptionId": "choice_1"
+    },
+    {
+      "questionId": "ch3_q11",
+      "correctOptionId": "choice_3"
+    },
+    {
+      "questionId": "ch3_q12",
+      "correctOptionId": "choice_1"
+    },
+    {
       "questionId": "ch3_q13",
-      "correctOptionId": "choice_2"
+      "correctOptionId": "choice_3"
     },
     {
       "questionId": "ch3_q14",
@@ -65,7 +65,7 @@
     },
     {
       "questionId": "ch3_q15",
-      "correctOptionId": "choice_3"
+      "correctOptionId": "choice_2"
     }
   ],
   "languages": [
@@ -98,346 +98,346 @@
       "questions": [
         {
           "questionId": "ch3_q01",
-          "prompt": "Who gave the dinner that became the talk of Binondo and nearby districts?",
-          "explanation": "Capitan Tiago gave the dinner, which quickly became the topic of conversation in Binondo and nearby districts.",
+          "prompt": "Which two guests exchange offers over who should take the seat of honor?",
+          "explanation": "The two friars offer each other the place at the head of the table.",
           "options": [
             {
               "optionId": "choice_1",
-              "text": "Fray Damaso"
+              "text": "Capitan Tiago and Capitan Tinong"
             },
             {
               "optionId": "choice_2",
-              "text": "Capitan Tiago"
+              "text": "Ibarra and Lieutenant Guevara"
             },
             {
               "optionId": "choice_3",
-              "text": "Señor Laruja"
+              "text": "Señor Laruja and Don Tiburcio"
             },
             {
               "optionId": "choice_4",
-              "text": "Fray Sibyla"
+              "text": "Fray Dámaso and Fray Sibyla"
             }
           ]
         },
         {
           "questionId": "ch3_q02",
-          "prompt": "Where was Capitan Tiago's house located?",
-          "explanation": "The gathering was held at Capitan Tiago's house on Calle Anloague.",
+          "prompt": "What does Lieutenant Guevara do when Sibyla offers him the seat of honor?",
+          "explanation": "Sibyla offers the lieutenant the place of honor, and the lieutenant turns it down.",
           "options": [
             {
               "optionId": "choice_1",
-              "text": "Calle Anloague"
+              "text": "He declines the offer."
             },
             {
               "optionId": "choice_2",
-              "text": "San Diego"
+              "text": "He takes the seat immediately."
             },
             {
               "optionId": "choice_3",
-              "text": "Tondo"
+              "text": "He asks Dámaso to bless the meal first."
             },
             {
               "optionId": "choice_4",
-              "text": "San Juan de Letran"
+              "text": "He asks the waiter to bring another chair."
             }
           ]
         },
         {
           "questionId": "ch3_q03",
-          "prompt": "What was the spacious hallway at the top of the staircase called?",
-          "explanation": "The spacious hallway reached after going up the stairs was called the caida.",
+          "prompt": "Why does Capitan Tiago say he is holding the feast?",
+          "explanation": "Tiago tells Ibarra that the gathering is an act of thanksgiving for his safe return.",
           "options": [
             {
               "optionId": "choice_1",
-              "text": "Sala"
+              "text": "To celebrate Tinong’s return from Tondo"
             },
             {
               "optionId": "choice_2",
-              "text": "Caida"
+              "text": "To mark Fray Sibyla’s new appointment"
             },
             {
               "optionId": "choice_3",
-              "text": "Zaguan"
+              "text": "To thank the Virgin for Ibarra’s safe arrival"
             },
             {
               "optionId": "choice_4",
-              "text": "Azotea"
+              "text": "To announce Ibarra’s departure for Europe"
             }
           ]
         },
         {
           "questionId": "ch3_q04",
-          "prompt": "What two purposes did the caida serve that evening?",
-          "explanation": "That evening, the caida served as both the dining room and a place for the orchestra.",
+          "prompt": "Why does Tiago order tinola for the dinner?",
+          "explanation": "Tiago mentions that Ibarra has probably not tasted tinola for a long time.",
           "options": [
             {
               "optionId": "choice_1",
-              "text": "Reception room and bedroom"
+              "text": "He wants to serve the dish Guevara brought."
             },
             {
               "optionId": "choice_2",
-              "text": "Dining room and place for the orchestra"
+              "text": "He is following the Young Poet’s suggestion."
             },
             {
               "optionId": "choice_3",
-              "text": "Chapel and dining room"
+              "text": "He has promised to serve Dámaso his favorite dish."
             },
             {
               "optionId": "choice_4",
-              "text": "Kitchen and reception room"
+              "text": "He thinks Ibarra has gone a long time without tasting it."
             }
           ]
         },
         {
           "questionId": "ch3_q05",
-          "prompt": "Which of the following was NOT one of the religious paintings named in the caida?",
-          "explanation": "The named paintings included Purgatory, Hell, The Last Judgment, The Death of the Just, and The Death of the Sinner. The Last Supper was not listed.",
+          "prompt": "Why is Dámaso displeased with his serving of tinola?",
+          "explanation": "Dámaso notices the difference between his portion and the better cuts served to others.",
           "options": [
             {
               "optionId": "choice_1",
-              "text": "Purgatory"
+              "text": "He gets a serving with vegetables but no chicken."
             },
             {
               "optionId": "choice_2",
-              "text": "Hell"
+              "text": "He gets a neck and a tough wing while others get better pieces."
             },
             {
               "optionId": "choice_3",
-              "text": "The Last Judgment"
+              "text": "He gets a breast while the others get wings."
             },
             {
               "optionId": "choice_4",
-              "text": "The Last Supper"
+              "text": "He is served the soup after the others have finished eating."
             }
           ]
         },
         {
           "questionId": "ch3_q06",
-          "prompt": "What could be glimpsed through the wooden arches on the river side?",
-          "explanation": "The wooden arches afforded glimpses of a terrace with arbors and bowers.",
+          "prompt": "Why does Ibarra say he feels like a stranger in his own country?",
+          "explanation": "Ibarra explains that the long silence left him without even basic news about his father’s death.",
           "options": [
             {
               "optionId": "choice_1",
-              "text": "A courtyard with a fountain"
+              "text": "He no longer understands the languages spoken at home."
             },
             {
               "optionId": "choice_2",
-              "text": "A terrace with arbors and bowers"
+              "text": "He cannot remember where his family lived."
             },
             {
               "optionId": "choice_3",
-              "text": "The kitchen"
+              "text": "He has had no news from home for a year and still does not know how his father died."
             },
             {
               "optionId": "choice_4",
-              "text": "A stable"
+              "text": "He plans to settle permanently in Europe."
             }
           ]
         },
         {
           "questionId": "ch3_q07",
-          "prompt": "What expensive instrument stood on a raised platform in the sala?",
-          "explanation": "A grand piano of great price stood on a raised platform in the sala.",
+          "prompt": "Who asks Ibarra what he found most remarkable in his travels?",
+          "explanation": "Laruja asks about what Ibarra observed in the social, political, and religious life of the peoples he visited.",
           "options": [
             {
               "optionId": "choice_1",
-              "text": "Harp"
+              "text": "Señor Laruja"
             },
             {
               "optionId": "choice_2",
-              "text": "Organ"
+              "text": "Capitan Tinong"
             },
             {
               "optionId": "choice_3",
-              "text": "Grand piano"
+              "text": "Fray Sibyla"
             },
             {
               "optionId": "choice_4",
-              "text": "Violin"
+              "text": "Doña Victorina"
             }
           ]
         },
         {
           "questionId": "ch3_q08",
-          "prompt": "Who was the youthful Dominican friar and curate of Binondo?",
-          "explanation": "Fray Sibyla was the youthful Dominican friar and the curate of Binondo.",
+          "prompt": "What did Ibarra try to learn before visiting each country?",
+          "explanation": "Ibarra says that knowing a country’s history helped him make sense of what he saw there.",
           "options": [
             {
               "optionId": "choice_1",
-              "text": "Fray Damaso"
+              "text": "Its table manners"
             },
             {
               "optionId": "choice_2",
-              "text": "Fray Sibyla"
+              "text": "Its trade prices"
             },
             {
               "optionId": "choice_3",
-              "text": "Padre Salvi"
+              "text": "The names of its leading families"
             },
             {
               "optionId": "choice_4",
-              "text": "Padre Irene"
+              "text": "Its history"
             }
           ]
         },
         {
           "questionId": "ch3_q09",
-          "prompt": "How long did Fray Damaso say he had stayed in San Diego?",
-          "explanation": "Fray Damaso said that he had stayed in the town of San Diego for twenty years.",
+          "prompt": "What does Ibarra say helps explain why some peoples prosper and others suffer?",
+          "explanation": "Ibarra links a people’s condition to its freedoms or prejudices and to the sacrifices or selfishness of its forebears.",
           "options": [
             {
               "optionId": "choice_1",
-              "text": "Seven years"
+              "text": "The size of their armies and the wealth of their rulers"
             },
             {
               "optionId": "choice_2",
-              "text": "Ten years"
+              "text": "Their freedoms and prejudices, shaped by earlier generations"
             },
             {
               "optionId": "choice_3",
-              "text": "Twenty years"
+              "text": "Their climate and the number of ports they control"
             },
             {
               "optionId": "choice_4",
-              "text": "Twenty-three years"
+              "text": "Their language and the distance they live from Spain"
             }
           ]
         },
         {
           "questionId": "ch3_q10",
-          "prompt": "According to Fray Damaso, what was tinola?",
-          "explanation": "Fray Damaso explained that tinola was a stew of chicken and squash.",
+          "prompt": "How does Fray Dámaso dismiss what Ibarra learned abroad?",
+          "explanation": "Dámaso mocks the value of Ibarra’s travels by calling his observation something a schoolboy already knows.",
           "options": [
             {
               "optionId": "choice_1",
-              "text": "A rice cake"
+              "text": "He says even a schoolboy already knows it."
             },
             {
               "optionId": "choice_2",
-              "text": "A stew of chicken and squash"
+              "text": "He says Ibarra has confused two countries."
             },
             {
               "optionId": "choice_3",
-              "text": "A Spanish wine"
+              "text": "He says Ibarra has exaggerated how long he was away."
             },
             {
               "optionId": "choice_4",
-              "text": "A kind of lotus"
+              "text": "He says Ibarra learned it from the Young Poet."
             }
           ]
         },
         {
           "questionId": "ch3_q11",
-          "prompt": "How long had the rubicund young foreigner been in the Philippines?",
-          "explanation": "When Fray Damaso asked how long he had been there, the young man answered that he had arrived four days earlier.",
+          "prompt": "How does Ibarra respond to Dámaso’s insult at the table?",
+          "explanation": "Ibarra addresses the guests calmly and recalls that Dámaso had known him since childhood and dined at his father’s table.",
           "options": [
             {
               "optionId": "choice_1",
-              "text": "Four days"
+              "text": "He raises his voice and demands an apology."
             },
             {
               "optionId": "choice_2",
-              "text": "Four weeks"
+              "text": "He asks Guevara to remove the friar from the table."
             },
             {
               "optionId": "choice_3",
-              "text": "Four months"
+              "text": "He stays composed and recalls the friar’s visits to his father’s home."
             },
             {
               "optionId": "choice_4",
-              "text": "One year"
+              "text": "He immediately walks out without speaking."
             }
           ]
         },
         {
           "questionId": "ch3_q12",
-          "prompt": "What caused the argument between Fray Damaso and the lieutenant to become heated?",
-          "explanation": "Their dispute centered on a corpse that had been removed from a cemetery and the authorities' punishment of Fray Damaso.",
+          "prompt": "What reason does Ibarra give the guests for leaving the dinner early?",
+          "explanation": "Ibarra asks to be excused because he has just arrived and has business to finish before his morning departure.",
           "options": [
             {
               "optionId": "choice_1",
-              "text": "The quality of the dinner"
+              "text": "He has important matters to attend to before leaving the next morning."
             },
             {
               "optionId": "choice_2",
-              "text": "The treatment of a corpse removed from a cemetery and the punishment of Fray Damaso"
+              "text": "He has agreed to escort the Young Poet home."
             },
             {
               "optionId": "choice_3",
-              "text": "The ownership of Capitan Tiago's land"
+              "text": "He wants to join Tinong for dinner in Tondo that night."
             },
             {
               "optionId": "choice_4",
-              "text": "The lieutenant's criticism of the friars' clothing"
+              "text": "He has been told that his carriage has already left without him."
             }
           ]
         },
         {
           "questionId": "ch3_q13",
-          "prompt": "According to the lieutenant, why was the dead man's only son unable to protest what happened to his father's corpse?",
-          "explanation": "The lieutenant explained that the dead man's only son was in Europe at the time.",
+          "prompt": "What does Ibarra toast before he leaves?",
+          "explanation": "Ibarra raises a toast to Spain and the Philippines as he takes his leave.",
           "options": [
             {
               "optionId": "choice_1",
-              "text": "He was imprisoned."
+              "text": "Tiago and the two friars"
             },
             {
               "optionId": "choice_2",
-              "text": "He was in Europe."
+              "text": "Guevara and the guards"
             },
             {
               "optionId": "choice_3",
-              "text": "He was serving in the army."
+              "text": "Spain and the Philippines"
             },
             {
               "optionId": "choice_4",
-              "text": "He did not know his father."
+              "text": "Europe and its rulers"
             }
           ]
         },
         {
           "questionId": "ch3_q14",
-          "prompt": "Who arrived together after the lieutenant withdrew from the group?",
-          "explanation": "Doctor De Espadaña and his wife, Doña Victorina, arrived among the later guests.",
+          "prompt": "Whose expected arrival does Tiago mention when he asks Ibarra to stay?",
+          "explanation": "Tiago tells Ibarra that Isabel has gone to fetch María Clara and that she will be there soon.",
           "options": [
             {
               "optionId": "choice_1",
-              "text": "Capitan Tiago and Ibarra"
+              "text": "Capitan Tinong’s"
             },
             {
               "optionId": "choice_2",
-              "text": "Doctor De Espadaña and Doña Victorina"
+              "text": "María Clara’s"
             },
             {
               "optionId": "choice_3",
-              "text": "Capitan Tinong and the young poet"
+              "text": "The Young Poet’s"
             },
             {
               "optionId": "choice_4",
-              "text": "Two newspaper reporters"
+              "text": "The Captain-General’s"
             }
           ]
         },
         {
           "questionId": "ch3_q15",
-          "prompt": "What event interrupts the conversation at the very end of Chapter I?",
-          "explanation": "Chapter I ends when two persons enter the room, leading directly into the events of Chapter II.",
+          "prompt": "What does Dámaso say the government should forbid after Ibarra leaves?",
+          "explanation": "Dámaso blames Ibarra’s behavior on young men being sent to Europe and says the government should stop the practice.",
           "options": [
             {
               "optionId": "choice_1",
-              "text": "Dinner is announced."
+              "text": "Holding dinners for returning travelers"
             },
             {
               "optionId": "choice_2",
-              "text": "Fray Damaso leaves the house."
+              "text": "Sending young men to Europe"
             },
             {
               "optionId": "choice_3",
-              "text": "Two persons enter the room."
+              "text": "Letting guests leave before dessert"
             },
             {
               "optionId": "choice_4",
-              "text": "The orchestra begins playing."
+              "text": "Allowing toasts at private gatherings"
             }
           ]
         }
@@ -472,346 +472,346 @@
       "questions": [
         {
           "questionId": "ch3_q01",
-          "prompt": "Who gave the dinner that became the talk of Binondo and nearby districts?",
-          "explanation": "Capitan Tiago gave the dinner, which quickly became the topic of conversation in Binondo and nearby districts.",
+          "prompt": "Sinong dalawang panauhin ang nag-alok sa isa’t isa ng upuang pandangal?",
+          "explanation": "Nag-alok ang dalawang prayle sa isa’t isa ng puwesto sa ulunan ng hapag.",
           "options": [
             {
               "optionId": "choice_1",
-              "text": "Fray Damaso"
+              "text": "Kapitan Tiago at Kapitan Tinong"
             },
             {
               "optionId": "choice_2",
-              "text": "Capitan Tiago"
+              "text": "Ibarra at Tenyente Guevara"
             },
             {
               "optionId": "choice_3",
-              "text": "Señor Laruja"
+              "text": "Señor Laruja at Don Tiburcio"
             },
             {
               "optionId": "choice_4",
-              "text": "Fray Sibyla"
+              "text": "Padre Dámaso at Padre Sibyla"
             }
           ]
         },
         {
           "questionId": "ch3_q02",
-          "prompt": "Where was Capitan Tiago's house located?",
-          "explanation": "The gathering was held at Capitan Tiago's house on Calle Anloague.",
+          "prompt": "Ano ang ginawa ni Tenyente Guevara nang ialok sa kaniya ni Sibyla ang upuang pandangal?",
+          "explanation": "Inalok ni Sibyla ng upuang pandangal ang tenyente, ngunit tumanggi ito.",
           "options": [
             {
               "optionId": "choice_1",
-              "text": "Calle Anloague"
+              "text": "Tinanggihan niya ang alok."
             },
             {
               "optionId": "choice_2",
-              "text": "San Diego"
+              "text": "Agad siyang umupo roon."
             },
             {
               "optionId": "choice_3",
-              "text": "Tondo"
+              "text": "Hiniling niyang basbasan muna ni Dámaso ang pagkain."
             },
             {
               "optionId": "choice_4",
-              "text": "San Juan de Letran"
+              "text": "Humingi siya ng isa pang upuan sa tagapagsilbi."
             }
           ]
         },
         {
           "questionId": "ch3_q03",
-          "prompt": "What was the spacious hallway at the top of the staircase called?",
-          "explanation": "The spacious hallway reached after going up the stairs was called the caida.",
+          "prompt": "Bakit sinabi ni Kapitan Tiago na idinaos niya ang handaan?",
+          "explanation": "Ipinaliwanag ni Tiago kay Ibarra na ang handaan ay pasasalamat sa kaniyang ligtas na pagbabalik.",
           "options": [
             {
               "optionId": "choice_1",
-              "text": "Sala"
+              "text": "Upang ipagdiwang ang pagbabalik ni Tinong mula sa Tondo"
             },
             {
               "optionId": "choice_2",
-              "text": "Caida"
+              "text": "Upang ipagdiwang ang bagong tungkulin ni Padre Sibyla"
             },
             {
               "optionId": "choice_3",
-              "text": "Zaguan"
+              "text": "Upang magpasalamat sa Birhen sa ligtas na pagdating ni Ibarra"
             },
             {
               "optionId": "choice_4",
-              "text": "Azotea"
+              "text": "Upang ibalita ang pag-alis ni Ibarra patungong Europa"
             }
           ]
         },
         {
           "questionId": "ch3_q04",
-          "prompt": "What two purposes did the caida serve that evening?",
-          "explanation": "That evening, the caida served as both the dining room and a place for the orchestra.",
+          "prompt": "Bakit nagpahanda ng tinola si Tiago para sa hapunan?",
+          "explanation": "Binanggit ni Tiago na malamang ay matagal nang hindi nakatikim ng tinola si Ibarra.",
           "options": [
             {
               "optionId": "choice_1",
-              "text": "Reception room and bedroom"
+              "text": "Nais niyang ihain ang pagkaing dinala ni Guevara."
             },
             {
               "optionId": "choice_2",
-              "text": "Dining room and place for the orchestra"
+              "text": "Sinusunod niya ang mungkahi ng Batang Makata."
             },
             {
               "optionId": "choice_3",
-              "text": "Chapel and dining room"
+              "text": "Nangako siyang ihahain ang paboritong pagkain ni Dámaso."
             },
             {
               "optionId": "choice_4",
-              "text": "Kitchen and reception room"
+              "text": "Sa tingin niya, matagal nang hindi nakatikim ng tinola si Ibarra."
             }
           ]
         },
         {
           "questionId": "ch3_q05",
-          "prompt": "Which of the following was NOT one of the religious paintings named in the caida?",
-          "explanation": "The named paintings included Purgatory, Hell, The Last Judgment, The Death of the Just, and The Death of the Sinner. The Last Supper was not listed.",
+          "prompt": "Bakit hindi nasiyahan si Dámaso sa kaniyang bahagi ng tinola?",
+          "explanation": "Napansin ni Dámaso ang kaibhan ng kaniyang bahagi sa mas magagandang pirasong inihain sa iba.",
           "options": [
             {
               "optionId": "choice_1",
-              "text": "Purgatory"
+              "text": "Gulay lamang ang nasa kaniyang mangkok at wala itong manok."
             },
             {
               "optionId": "choice_2",
-              "text": "Hell"
+              "text": "Leeg at matigas na pakpak ang napunta sa kaniya, habang mas magagandang bahagi ang nakuha ng iba."
             },
             {
               "optionId": "choice_3",
-              "text": "The Last Judgment"
+              "text": "Pitsô ang napunta sa kaniya, habang pakpak ang nakuha ng iba."
             },
             {
               "optionId": "choice_4",
-              "text": "The Last Supper"
+              "text": "Inihain sa kaniya ang sabaw matapos kumain ang iba."
             }
           ]
         },
         {
           "questionId": "ch3_q06",
-          "prompt": "What could be glimpsed through the wooden arches on the river side?",
-          "explanation": "The wooden arches afforded glimpses of a terrace with arbors and bowers.",
+          "prompt": "Bakit sinabi ni Ibarra na para siyang dayuhan sa sarili niyang bansa?",
+          "explanation": "Ipinaliwanag ni Ibarra na sa tagal ng kawalan ng balita ay hindi man lamang niya nalaman kung paano namatay ang kaniyang ama.",
           "options": [
             {
               "optionId": "choice_1",
-              "text": "A courtyard with a fountain"
+              "text": "Hindi na niya nauunawaan ang mga wikang ginagamit sa bayan."
             },
             {
               "optionId": "choice_2",
-              "text": "A terrace with arbors and bowers"
+              "text": "Hindi na niya maalala kung saan nakatira ang kaniyang pamilya."
             },
             {
               "optionId": "choice_3",
-              "text": "The kitchen"
+              "text": "Wala siyang balita mula sa bayan sa loob ng isang taon at hindi pa niya alam kung paano namatay ang kaniyang ama."
             },
             {
               "optionId": "choice_4",
-              "text": "A stable"
+              "text": "Balak na niyang manirahan nang tuluyan sa Europa."
             }
           ]
         },
         {
           "questionId": "ch3_q07",
-          "prompt": "What expensive instrument stood on a raised platform in the sala?",
-          "explanation": "A grand piano of great price stood on a raised platform in the sala.",
+          "prompt": "Sino ang nagtanong kay Ibarra kung ano ang pinakakapansin-pansin sa kaniyang mga paglalakbay?",
+          "explanation": "Nagtanong si Laruja tungkol sa mga napansin ni Ibarra sa buhay panlipunan, pampolitika, at panrelihiyon ng mga bayang dinalaw niya.",
           "options": [
             {
               "optionId": "choice_1",
-              "text": "Harp"
+              "text": "Señor Laruja"
             },
             {
               "optionId": "choice_2",
-              "text": "Organ"
+              "text": "Kapitan Tinong"
             },
             {
               "optionId": "choice_3",
-              "text": "Grand piano"
+              "text": "Padre Sibyla"
             },
             {
               "optionId": "choice_4",
-              "text": "Violin"
+              "text": "Doña Victorina"
             }
           ]
         },
         {
           "questionId": "ch3_q08",
-          "prompt": "Who was the youthful Dominican friar and curate of Binondo?",
-          "explanation": "Fray Sibyla was the youthful Dominican friar and the curate of Binondo.",
+          "prompt": "Ano ang sinikap alamin ni Ibarra bago dumalaw sa bawat bansa?",
+          "explanation": "Ayon kay Ibarra, nakatulong ang pag-alam sa kasaysayan ng isang bansa upang maunawaan niya ang kaniyang mga nakita roon.",
           "options": [
             {
               "optionId": "choice_1",
-              "text": "Fray Damaso"
+              "text": "Ang kaugalian nito sa pagkain"
             },
             {
               "optionId": "choice_2",
-              "text": "Fray Sibyla"
+              "text": "Ang presyo ng mga paninda rito"
             },
             {
               "optionId": "choice_3",
-              "text": "Padre Salvi"
+              "text": "Ang pangalan ng mga kilalang pamilya rito"
             },
             {
               "optionId": "choice_4",
-              "text": "Padre Irene"
+              "text": "Ang kasaysayan nito"
             }
           ]
         },
         {
           "questionId": "ch3_q09",
-          "prompt": "How long did Fray Damaso say he had stayed in San Diego?",
-          "explanation": "Fray Damaso said that he had stayed in the town of San Diego for twenty years.",
+          "prompt": "Ayon kay Ibarra, ano ang nakatutulong upang maunawaan kung bakit umuunlad ang ilang bayan at naghihirap ang iba?",
+          "explanation": "Iniugnay ni Ibarra ang kalagayan ng isang bayan sa kalayaang tinatamasa nito o sa mga kinikilingan nito, at sa sakripisyo o pagkamakasarili ng mga ninuno nito.",
           "options": [
             {
               "optionId": "choice_1",
-              "text": "Seven years"
+              "text": "Ang laki ng kanilang hukbo at yaman ng kanilang mga pinuno"
             },
             {
               "optionId": "choice_2",
-              "text": "Ten years"
+              "text": "Ang kanilang mga kalayaan at pagkiling na hinubog ng mga naunang salinlahi"
             },
             {
               "optionId": "choice_3",
-              "text": "Twenty years"
+              "text": "Ang kanilang klima at dami ng mga daungang sakop nila"
             },
             {
               "optionId": "choice_4",
-              "text": "Twenty-three years"
+              "text": "Ang kanilang wika at layo nila sa Espanya"
             }
           ]
         },
         {
           "questionId": "ch3_q10",
-          "prompt": "According to Fray Damaso, what was tinola?",
-          "explanation": "Fray Damaso explained that tinola was a stew of chicken and squash.",
+          "prompt": "Paano minaliit ni Padre Dámaso ang natutuhan ni Ibarra sa ibang bansa?",
+          "explanation": "Hinamák ni Dámaso ang naging pakinabang ng paglalakbay ni Ibarra nang sabihing alam na ng isang batang nag-aaral ang napansin nito.",
           "options": [
             {
               "optionId": "choice_1",
-              "text": "A rice cake"
+              "text": "Sinabi niyang alam na iyon kahit ng isang batang nag-aaral."
             },
             {
               "optionId": "choice_2",
-              "text": "A stew of chicken and squash"
+              "text": "Sinabi niyang napagpalit ni Ibarra ang dalawang bansa."
             },
             {
               "optionId": "choice_3",
-              "text": "A Spanish wine"
+              "text": "Sinabi niyang pinalabis ni Ibarra ang tagal ng kaniyang pagliban."
             },
             {
               "optionId": "choice_4",
-              "text": "A kind of lotus"
+              "text": "Sinabi niyang natutuhan iyon ni Ibarra sa Batang Makata."
             }
           ]
         },
         {
           "questionId": "ch3_q11",
-          "prompt": "How long had the rubicund young foreigner been in the Philippines?",
-          "explanation": "When Fray Damaso asked how long he had been there, the young man answered that he had arrived four days earlier.",
+          "prompt": "Paano tumugon si Ibarra sa pang-iinsulto ni Dámaso sa hapag?",
+          "explanation": "Mahinahong kinausap ni Ibarra ang mga panauhin at inalala niyang kilala na siya ni Dámaso mula pagkabata at nakisalo na ito sa hapag ng kaniyang ama.",
           "options": [
             {
               "optionId": "choice_1",
-              "text": "Four days"
+              "text": "Nagsalita siya nang malakas at iginiit na humingi ng tawad ang prayle."
             },
             {
               "optionId": "choice_2",
-              "text": "Four weeks"
+              "text": "Hiniling niya kay Guevara na paalisin ang prayle sa hapag."
             },
             {
               "optionId": "choice_3",
-              "text": "Four months"
+              "text": "Nagpigil siya at inalala ang mga pagdalaw ng prayle sa tahanan ng kaniyang ama."
             },
             {
               "optionId": "choice_4",
-              "text": "One year"
+              "text": "Agad siyang lumabas nang walang sinasabi."
             }
           ]
         },
         {
           "questionId": "ch3_q12",
-          "prompt": "What caused the argument between Fray Damaso and the lieutenant to become heated?",
-          "explanation": "Their dispute centered on a corpse that had been removed from a cemetery and the authorities' punishment of Fray Damaso.",
+          "prompt": "Anong dahilan ang ibinigay ni Ibarra sa mga panauhin sa maaga niyang pag-alis sa hapunan?",
+          "explanation": "Nagpaalam si Ibarra dahil kararating lamang niya at may mga dapat siyang asikasuhin bago umalis kinabukasan ng umaga.",
           "options": [
             {
               "optionId": "choice_1",
-              "text": "The quality of the dinner"
+              "text": "May mahahalaga siyang aasikasuhin bago siya umalis kinabukasan ng umaga."
             },
             {
               "optionId": "choice_2",
-              "text": "The treatment of a corpse removed from a cemetery and the punishment of Fray Damaso"
+              "text": "Pumayag siyang ihatid ang Batang Makata pauwi."
             },
             {
               "optionId": "choice_3",
-              "text": "The ownership of Capitan Tiago's land"
+              "text": "Nais niyang makisalo kay Tinong sa Tondo nang gabing iyon."
             },
             {
               "optionId": "choice_4",
-              "text": "The lieutenant's criticism of the friars' clothing"
+              "text": "Sinabihan siyang nakaalis na ang kaniyang karwahe."
             }
           ]
         },
         {
           "questionId": "ch3_q13",
-          "prompt": "According to the lieutenant, why was the dead man's only son unable to protest what happened to his father's corpse?",
-          "explanation": "The lieutenant explained that the dead man's only son was in Europe at the time.",
+          "prompt": "Para kanino nag-alay ng tagay si Ibarra bago siya umalis?",
+          "explanation": "Bago magpaalam, nag-alay si Ibarra ng tagay para sa Espanya at Pilipinas.",
           "options": [
             {
               "optionId": "choice_1",
-              "text": "He was imprisoned."
+              "text": "Para kay Tiago at sa dalawang prayle"
             },
             {
               "optionId": "choice_2",
-              "text": "He was in Europe."
+              "text": "Para kay Guevara at sa mga guwardiya"
             },
             {
               "optionId": "choice_3",
-              "text": "He was serving in the army."
+              "text": "Para sa Espanya at Pilipinas"
             },
             {
               "optionId": "choice_4",
-              "text": "He did not know his father."
+              "text": "Para sa Europa at sa mga pinuno nito"
             }
           ]
         },
         {
           "questionId": "ch3_q14",
-          "prompt": "Who arrived together after the lieutenant withdrew from the group?",
-          "explanation": "Doctor De Espadaña and his wife, Doña Victorina, arrived among the later guests.",
+          "prompt": "Kaninong inaasahang pagdating ang binanggit ni Tiago nang pakiusapan niyang manatili si Ibarra?",
+          "explanation": "Sinabi ni Tiago kay Ibarra na sinundo ni Isabel si María Clara at darating ito.",
           "options": [
             {
               "optionId": "choice_1",
-              "text": "Capitan Tiago and Ibarra"
+              "text": "Kay Kapitan Tinong"
             },
             {
               "optionId": "choice_2",
-              "text": "Doctor De Espadaña and Doña Victorina"
+              "text": "Kay María Clara"
             },
             {
               "optionId": "choice_3",
-              "text": "Capitan Tinong and the young poet"
+              "text": "Sa Batang Makata"
             },
             {
               "optionId": "choice_4",
-              "text": "Two newspaper reporters"
+              "text": "Sa Gobernador-Heneral"
             }
           ]
         },
         {
           "questionId": "ch3_q15",
-          "prompt": "What event interrupts the conversation at the very end of Chapter I?",
-          "explanation": "Chapter I ends when two persons enter the room, leading directly into the events of Chapter II.",
+          "prompt": "Ano ang sinabi ni Dámaso na dapat ipagbawal ng pamahalaan matapos umalis si Ibarra?",
+          "explanation": "Isinisi ni Dámaso ang asal ni Ibarra sa pagpapadala ng mga binata sa Europa at sinabing dapat itong ipagbawal ng pamahalaan.",
           "options": [
             {
               "optionId": "choice_1",
-              "text": "Dinner is announced."
+              "text": "Ang paghahanda ng hapunan para sa mga nagbalik mula sa paglalakbay"
             },
             {
               "optionId": "choice_2",
-              "text": "Fray Damaso leaves the house."
+              "text": "Ang pagpapadala ng mga binata sa Europa"
             },
             {
               "optionId": "choice_3",
-              "text": "Two persons enter the room."
+              "text": "Ang pagpayag na umalis ang mga panauhin bago ihain ang panghimagas"
             },
             {
               "optionId": "choice_4",
-              "text": "The orchestra begins playing."
+              "text": "Ang pagpapahintulot sa pagtatagay sa mga pribadong pagtitipon"
             }
           ]
         }

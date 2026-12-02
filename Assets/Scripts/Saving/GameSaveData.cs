@@ -175,6 +175,7 @@ public sealed class ChapterSaveData
     public string firstCompletedAtUtc = string.Empty;
     public ChapterCheckpointSaveData checkpoint = new();
     public List<MissionSaveData> missions = new();
+    public List<NPCFixedRouteSaveData> activeNpcRoutes = new();
     public List<string> worldFlags = new();
     public ChapterQuizSaveData quiz = new();
     public ChapterAnalyticsSaveData analytics = new();
@@ -185,6 +186,7 @@ public sealed class ChapterSaveData
         checkpoint ??= new ChapterCheckpointSaveData();
         checkpoint.Normalize();
         missions ??= new List<MissionSaveData>();
+        activeNpcRoutes ??= new List<NPCFixedRouteSaveData>();
 
         for (int i = missions.Count - 1; i >= 0; i--)
         {
@@ -720,6 +722,16 @@ public sealed class SavePositionData
         x = value.x;
         y = value.y;
     }
+}
+
+[Serializable]
+public sealed class NPCFixedRouteSaveData
+{
+    public string npcId = string.Empty;
+    public string routeId = string.Empty;
+    public int nextPointIndex;
+    public SavePositionData position = new();
+    public bool interactionLocked;
 }
 
 [Serializable]

@@ -1,0 +1,840 @@
+fileFormatVersion: 2
+guid: 13b760aa4969e834babfb27313106d52
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: 7039638777802805227
+    second: Artifacts-Sheet_0
+  - first:
+      213: 2029276739914651385
+    second: Artifacts-Sheet_1
+  - first:
+      213: -2659489829978206761
+    second: Artifacts-Sheet_2
+  - first:
+      213: 7124903811252299840
+    second: Artifacts-Sheet_3
+  - first:
+      213: -9107669803458801349
+    second: Artifacts-Sheet_4
+  - first:
+      213: -5835964560176438189
+    second: Artifacts-Sheet_5
+  - first:
+      213: -2043060580439667662
+    second: Artifacts-Sheet_6
+  - first:
+      213: 1006223804948496317
+    second: Artifacts-Sheet_7
+  - first:
+      213: 2554966523990976435
+    second: Artifacts-Sheet_8
+  - first:
+      213: 674629037395118848
+    second: Artifacts-Sheet_9
+  - first:
+      213: 2504279470972694167
+    second: Artifacts-Sheet_10
+  - first:
+      213: -5761860332696100685
+    second: Artifacts-Sheet_11
+  - first:
+      213: 4274930238778064206
+    second: Artifacts-Sheet_12
+  - first:
+      213: -848031905301728178
+    second: Artifacts-Sheet_13
+  - first:
+      213: 7090067761421025876
+    second: Artifacts-Sheet_14
+  - first:
+      213: -1317620463465881376
+    second: Artifacts-Sheet_15
+  - first:
+      213: -278726504560321297
+    second: Artifacts-Sheet_16
+  - first:
+      213: 1782616455111387379
+    second: Artifacts-Sheet_17
+  - first:
+      213: 8129379367029491395
+    second: Artifacts-Sheet_18
+  - first:
+      213: 6233742181381923039
+    second: Artifacts-Sheet_19
+  - first:
+      213: 1206711087966461865
+    second: Artifacts-Sheet_20
+  - first:
+      213: 98649718868383020
+    second: Artifacts-Sheet_21
+  - first:
+      213: 2215515385194825963
+    second: Artifacts-Sheet_22
+  - first:
+      213: 8127943681936961383
+    second: Artifacts-Sheet_23
+  - first:
+      213: 6897309550401167548
+    second: Artifacts-Sheet_24
+  - first:
+      213: -6531885314799694152
+    second: Artifacts-Sheet_25
+  - first:
+      213: -6401930196339947925
+    second: Artifacts-Sheet_26
+  - first:
+      213: -34035605514129630
+    second: Artifacts-Sheet_27
+  - first:
+      213: 2400216830477054275
+    second: Artifacts-Sheet_28
+  - first:
+      213: -5478450827629690293
+    second: Artifacts-Sheet_29
+  - first:
+      213: -7736630893731893558
+    second: Artifacts-Sheet_30
+  - first:
+      213: 7387602898458666949
+    second: Artifacts-Sheet_31
+  - first:
+      213: 8444671023785087727
+    second: Artifacts-Sheet_32
+  - first:
+      213: 4657731060730189559
+    second: Artifacts-Sheet_33
+  - first:
+      213: 8055493316089206673
+    second: Artifacts-Sheet_34
+  - first:
+      213: -8272032135315583433
+    second: Artifacts-Sheet_35
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 150
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 4096
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 2
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Android
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: WindowsStoreApps
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: Artifacts-Sheet_2
+      rect:
+        serializedVersion: 2
+        x: 3213
+        y: 788
+        width: 515
+        height: 620
+      alignment: 7
+      pivot: {x: 0.5, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 7dd82681718971bd0800000000000000
+      internalID: -2659489829978206761
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Artifacts-Sheet_3
+      rect:
+        serializedVersion: 2
+        x: 2490
+        y: 588
+        width: 252
+        height: 643
+      alignment: 7
+      pivot: {x: 0.5, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 0482588544eb0e260800000000000000
+      internalID: 7124903811252299840
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Artifacts-Sheet_7
+      rect:
+        serializedVersion: 2
+        x: 3224
+        y: 659
+        width: 97
+        height: 73
+      alignment: 7
+      pivot: {x: 0.5, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: dbf3f7a2833d6fd00800000000000000
+      internalID: 1006223804948496317
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Artifacts-Sheet_11
+      rect:
+        serializedVersion: 2
+        x: 3226
+        y: 523
+        width: 137
+        height: 94
+      alignment: 7
+      pivot: {x: 0.5, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 3b02c381e82c900b0800000000000000
+      internalID: -5761860332696100685
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Artifacts-Sheet_12
+      rect:
+        serializedVersion: 2
+        x: 1154
+        y: 77
+        width: 205
+        height: 435
+      alignment: 7
+      pivot: {x: 0.5, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: e4d31f1176a935b30800000000000000
+      internalID: 4274930238778064206
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Artifacts-Sheet_13
+      rect:
+        serializedVersion: 2
+        x: 2264
+        y: 348
+        width: 90
+        height: 212
+      alignment: 7
+      pivot: {x: 0.5, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: e44fa46a97f2b34f0800000000000000
+      internalID: -848031905301728178
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Artifacts-Sheet_14
+      rect:
+        serializedVersion: 2
+        x: 2751
+        y: 184
+        width: 115
+        height: 317
+      alignment: 7
+      pivot: {x: 0.5, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 45203f0701bf46260800000000000000
+      internalID: 7090067761421025876
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Artifacts-Sheet_15
+      rect:
+        serializedVersion: 2
+        x: 2927
+        y: 214
+        width: 106
+        height: 304
+      alignment: 7
+      pivot: {x: 0.5, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 0e0a4566b2fd6bde0800000000000000
+      internalID: -1317620463465881376
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Artifacts-Sheet_16
+      rect:
+        serializedVersion: 2
+        x: 3134
+        y: 343
+        width: 44
+        height: 151
+      alignment: 7
+      pivot: {x: 0.5, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: fec123a88b3c12cf0800000000000000
+      internalID: -278726504560321297
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Artifacts-Sheet_17
+      rect:
+        serializedVersion: 2
+        x: 3222
+        y: 429
+        width: 125
+        height: 70
+      alignment: 7
+      pivot: {x: 0.5, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 3f82ea1a8302db810800000000000000
+      internalID: 1782616455111387379
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Artifacts-Sheet_20
+      rect:
+        serializedVersion: 2
+        x: 1992
+        y: 107
+        width: 171
+        height: 366
+      alignment: 7
+      pivot: {x: 0.5, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 9af14c057591fb010800000000000000
+      internalID: 1206711087966461865
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Artifacts-Sheet_23
+      rect:
+        serializedVersion: 2
+        x: 1718
+        y: 107
+        width: 165
+        height: 323
+      alignment: 7
+      pivot: {x: 0.5, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 76fab3c07b14cc070800000000000000
+      internalID: 8127943681936961383
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Artifacts-Sheet_26
+      rect:
+        serializedVersion: 2
+        x: 290
+        y: 75
+        width: 197
+        height: 263
+      alignment: 7
+      pivot: {x: 0.5, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b668f42c766c727a0800000000000000
+      internalID: -6401930196339947925
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Artifacts-Sheet_27
+      rect:
+        serializedVersion: 2
+        x: 562
+        y: 88
+        width: 195
+        height: 262
+      alignment: 7
+      pivot: {x: 0.5, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 22f6d9f0cc4178ff0800000000000000
+      internalID: -34035605514129630
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Artifacts-Sheet_28
+      rect:
+        serializedVersion: 2
+        x: 811
+        y: 87
+        width: 225
+        height: 290
+      alignment: 7
+      pivot: {x: 0.5, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 341bf7c8d784f4120800000000000000
+      internalID: 2400216830477054275
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Artifacts-Sheet_29
+      rect:
+        serializedVersion: 2
+        x: 2407
+        y: 150
+        width: 104
+        height: 182
+      alignment: 7
+      pivot: {x: 0.5, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b4200b39ff1a8f3b0800000000000000
+      internalID: -5478450827629690293
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Artifacts-Sheet_30
+      rect:
+        serializedVersion: 2
+        x: 2555
+        y: 135
+        width: 142
+        height: 182
+      alignment: 7
+      pivot: {x: 0.5, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ace2ccc4137f1a490800000000000000
+      internalID: -7736630893731893558
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Artifacts-Sheet_31
+      rect:
+        serializedVersion: 2
+        x: 3247
+        y: 317
+        width: 78
+        height: 64
+      alignment: 7
+      pivot: {x: 0.5, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 5c76648e1b9068660800000000000000
+      internalID: 7387602898458666949
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Artifacts-Sheet_32
+      rect:
+        serializedVersion: 2
+        x: 3464
+        y: 171
+        width: 139
+        height: 161
+      alignment: 7
+      pivot: {x: 0.5, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: fe29eb9ed8f713570800000000000000
+      internalID: 8444671023785087727
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Artifacts-Sheet_33
+      rect:
+        serializedVersion: 2
+        x: 135
+        y: 74
+        width: 78
+        height: 161
+      alignment: 7
+      pivot: {x: 0.5, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 7f65026d8b593a040800000000000000
+      internalID: 4657731060730189559
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Artifacts-Sheet_34
+      rect:
+        serializedVersion: 2
+        x: 2260
+        y: 120
+        width: 96
+        height: 196
+      alignment: 7
+      pivot: {x: 0.5, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 197d70cbd7cdacf60800000000000000
+      internalID: 8055493316089206673
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Artifacts-Sheet_35
+      rect:
+        serializedVersion: 2
+        x: 3108
+        y: 181
+        width: 92
+        height: 55
+      alignment: 7
+      pivot: {x: 0.5, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 73e06eb9996d33d80800000000000000
+      internalID: -8272032135315583433
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Artifacts-Sheet_5
+      rect:
+        serializedVersion: 2
+        x: 3427
+        y: 390
+        width: 207
+        height: 347
+      alignment: 7
+      pivot: {x: 0.5, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 2ff6e3e22ce81f640938b651ddbbd133
+      internalID: -5835964560176438189
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Artifacts-Sheet_22
+      rect:
+        serializedVersion: 2
+        x: 1455
+        y: 90
+        width: 166
+        height: 365
+      alignment: 7
+      pivot: {x: 0.5, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 2b5ea25dde170424fa382a093500797a
+      internalID: 2215515385194825963
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Artifacts-Sheet_36
+      rect:
+        serializedVersion: 2
+        x: 3268
+        y: 185
+        width: 80
+        height: 55
+      alignment: 7
+      pivot: {x: 0.5, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: a532ea67135429644a38695f7240a864
+      internalID: -1137448544
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: 4e3a99ddfa7d31045b5ce69edd89eb2b
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries:
+      - key: SpriteEditor.SliceSettings
+        value: '{"sliceOnImport":false,"gridCellCount":{"x":1.0,"y":1.0},"gridSpriteSize":{"x":64.0,"y":64.0},"gridSpriteOffset":{"x":0.0,"y":0.0},"gridSpritePadding":{"x":0.0,"y":0.0},"pivot":{"x":0.5,"y":0.0},"pivotPixels":{"x":0.0,"y":0.0},"autoSlicingMethod":0,"spriteAlignment":7,"pivotUnitMode":0,"slicingType":0,"keepEmptyRects":false,"isAlternate":false}'
+    nameFileIdTable:
+      Artifacts-Sheet_0: 7039638777802805227
+      Artifacts-Sheet_1: 2029276739914651385
+      Artifacts-Sheet_10: 2504279470972694167
+      Artifacts-Sheet_11: -5761860332696100685
+      Artifacts-Sheet_12: 4274930238778064206
+      Artifacts-Sheet_13: -848031905301728178
+      Artifacts-Sheet_14: 7090067761421025876
+      Artifacts-Sheet_15: -1317620463465881376
+      Artifacts-Sheet_16: -278726504560321297
+      Artifacts-Sheet_17: 1782616455111387379
+      Artifacts-Sheet_18: 8129379367029491395
+      Artifacts-Sheet_19: 6233742181381923039
+      Artifacts-Sheet_2: -2659489829978206761
+      Artifacts-Sheet_20: 1206711087966461865
+      Artifacts-Sheet_21: 98649718868383020
+      Artifacts-Sheet_22: 2215515385194825963
+      Artifacts-Sheet_23: 8127943681936961383
+      Artifacts-Sheet_24: 6897309550401167548
+      Artifacts-Sheet_25: -6531885314799694152
+      Artifacts-Sheet_26: -6401930196339947925
+      Artifacts-Sheet_27: -34035605514129630
+      Artifacts-Sheet_28: 2400216830477054275
+      Artifacts-Sheet_29: -5478450827629690293
+      Artifacts-Sheet_3: 7124903811252299840
+      Artifacts-Sheet_30: -7736630893731893558
+      Artifacts-Sheet_31: 7387602898458666949
+      Artifacts-Sheet_32: 8444671023785087727
+      Artifacts-Sheet_33: 4657731060730189559
+      Artifacts-Sheet_34: 8055493316089206673
+      Artifacts-Sheet_35: -8272032135315583433
+      Artifacts-Sheet_36: -1137448544
+      Artifacts-Sheet_4: -9107669803458801349
+      Artifacts-Sheet_5: -5835964560176438189
+      Artifacts-Sheet_6: -2043060580439667662
+      Artifacts-Sheet_7: 1006223804948496317
+      Artifacts-Sheet_8: 2554966523990976435
+      Artifacts-Sheet_9: 674629037395118848
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

@@ -30,7 +30,7 @@ PrefabInstance:
       objectReference: {fileID: -1815246943, guid: 0353a054edadf2e4892e1dc175c7c019, type: 3}
     - target: {fileID: 2679655459794864117, guid: 6b77bf7bf5a0be941869efce0ab20e1f, type: 3}
       propertyPath: m_SortingOrder
-      value: 148
+      value: 158
       objectReference: {fileID: 0}
     - target: {fileID: 2679655459794864117, guid: 6b77bf7bf5a0be941869efce0ab20e1f, type: 3}
       propertyPath: m_WasSpriteAssigned
@@ -39,6 +39,14 @@ PrefabInstance:
     - target: {fileID: 3218877588243375966, guid: 6b77bf7bf5a0be941869efce0ab20e1f, type: 3}
       propertyPath: m_Name
       value: NPC_Tinong Variant
+      objectReference: {fileID: 0}
+    - target: {fileID: 4453196482494511928, guid: 6b77bf7bf5a0be941869efce0ab20e1f, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0.369
+      objectReference: {fileID: 0}
+    - target: {fileID: 4453196482494511928, guid: 6b77bf7bf5a0be941869efce0ab20e1f, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 3.119
       objectReference: {fileID: 0}
     - target: {fileID: 5711294660739271175, guid: 6b77bf7bf5a0be941869efce0ab20e1f, type: 3}
       propertyPath: m_LocalPosition.x

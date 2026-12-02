@@ -27,9 +27,21 @@ public sealed class SocialInterruptionMinigame : MonoBehaviour
     [SerializeField] private GameObject resultPanel;
     [SerializeField] private TMP_Text resultText;
     [SerializeField] private Button playAgainButton;
+    [SerializeField] private TMP_Text qButtonLabel;
+    [SerializeField] private TMP_Text eButtonLabel;
+
+    [Header("Character Visuals")]
+    [SerializeField] private SocialInterruptionCharacterVisual playerVisual;
+    [SerializeField] private SocialInterruptionCharacterVisual npcVisual;
+
+    [Header("Sound Effects")]
+    [SerializeField] private AudioClip successClip;
+    [SerializeField] private AudioClip failClip;
 
     [Header("Events")]
     [SerializeField] private UnityEvent onGameCompleted;
+
+    private AudioVolumeSource resultAudio;
 
     private readonly HashSet<RhythmInput> chordPresses = new HashSet<RhythmInput>();
     private System.Random random;
@@ -62,6 +74,10 @@ public sealed class SocialInterruptionMinigame : MonoBehaviour
         }
 
         random = new System.Random();
+        if (qButtonLabel != null)
+            qButtonLabel.text = MinigameInputLabels.Q;
+        if (eButtonLabel != null)
+            eButtonLabel.text = MinigameInputLabels.E;
         if (playAgainButton != null)
             playAgainButton.onClick.AddListener(StartGame);
     }
@@ -108,12 +124,14 @@ public sealed class SocialInterruptionMinigame : MonoBehaviour
                     secondInput,
                     chordPresses,
                     receivedPressCount);
-                ResolveChord(isExactChord, isExactChord ? "Perfect chord!" : "Press only the two shown keys!");
+                ResolveChord(
+                    isExactChord ? SocialInterruptionChordResult.Perfect : SocialInterruptionChordResult.WrongChord,
+                    isExactChord ? "Perfect chord!" : "Press only the two shown keys!");
             }
         }
 
         if (chordActive && activeChord.anchoredPosition.y > HitFrameY + hitWindow)
-            ResolveChord(false, "Miss!");
+            ResolveChord(SocialInterruptionChordResult.Miss, "Miss!");
     }
 
     public void StartGame()
@@ -128,6 +146,8 @@ public sealed class SocialInterruptionMinigame : MonoBehaviour
         }
 
         waitingForStart = false;
+        playerVisual?.ResetPose();
+        npcVisual?.ResetPose();
         ClearActiveChord();
         completedChords = 0;
         delayRemaining = 0f;
@@ -137,7 +157,9 @@ public sealed class SocialInterruptionMinigame : MonoBehaviour
         if (resultPanel != null)
             resultPanel.SetActive(false);
         if (instructionText != null)
-            instructionText.text = "Press both keys together — arrows or WASD — inside the frame";
+            instructionText.text = MinigameInputLabels.UsesTouch
+                ? "Tap both shown buttons together when the pair is inside the frame."
+                : "Press both keys together — arrows or WASD — inside the frame";
         SetFeedback(string.Empty, Color.white);
         RefreshChordCount();
     }
@@ -150,18 +172,18 @@ public sealed class SocialInterruptionMinigame : MonoBehaviour
         float distanceFromFrame = activeChord.anchoredPosition.y - HitFrameY;
         if (distanceFromFrame < -hitWindow)
         {
-            ResolveChord(false, "Too early!");
+            ResolveChord(SocialInterruptionChordResult.TooEarly, "Too early!");
             return;
         }
         if (distanceFromFrame > hitWindow)
         {
-            ResolveChord(false, "Miss!");
+            ResolveChord(SocialInterruptionChordResult.Miss, "Miss!");
             return;
         }
 
         if (input != firstInput && input != secondInput)
         {
-            ResolveChord(false, "Wrong chord!");
+            ResolveChord(SocialInterruptionChordResult.WrongChord, "Wrong chord!");
             return;
         }
 
@@ -170,7 +192,7 @@ public sealed class SocialInterruptionMinigame : MonoBehaviour
         receivedPressCount++;
         if (receivedPressCount > 2)
         {
-            ResolveChord(false, "Too many keys!");
+            ResolveChord(SocialInterruptionChordResult.WrongChord, "Too many keys!");
             return;
         }
         chordPresses.Add(input);
@@ -226,8 +248,10 @@ public sealed class SocialInterruptionMinigame : MonoBehaviour
         if (keyboard.eKey.wasPressedThisFrame) SubmitInput(RhythmInput.E);
     }
 
-    private void ResolveChord(bool succeeded, string message)
+    private void ResolveChord(SocialInterruptionChordResult result, string message)
     {
+        bool succeeded = result == SocialInterruptionChordResult.Perfect;
+        AudioVolumeSource.PlayMinigameFeedback(gameObject, ref resultAudio, succeeded ? successClip : failClip);
         chordActive = false;
         chordPresses.Clear();
         receivedPressCount = 0;
@@ -238,6 +262,8 @@ public sealed class SocialInterruptionMinigame : MonoBehaviour
         SetFeedback(message, succeeded
             ? new Color(0.42f, 0.86f, 0.55f)
             : new Color(0.95f, 0.38f, 0.36f));
+        playerVisual?.PlayReaction(result);
+        npcVisual?.PlayReaction(result);
 
         if (activeChord != null)
         {
@@ -254,7 +280,7 @@ public sealed class SocialInterruptionMinigame : MonoBehaviour
         {
             gameComplete = true;
             resultPanel.SetActive(true);
-            resultText.text = "Congratulations!\nYou handled every prompt.\n\nPress E or RETURN to continue.";
+            resultText.text = "Congratulations!\nYou handled every prompt.\n\n" + MinigameInputLabels.ReturnPrompt();
             SetActionButtonLabel("RETURN");
             onGameCompleted?.Invoke();
         }
@@ -272,7 +298,7 @@ public sealed class SocialInterruptionMinigame : MonoBehaviour
         if (resultPanel != null)
             resultPanel.SetActive(true);
         if (resultText != null)
-            resultText.text = "SOCIAL INTERRUPTION\n\nPress E or START to begin.";
+            resultText.text = "SOCIAL INTERRUPTION\n\n" + MinigameInputLabels.StartPrompt();
         SetActionButtonLabel("START");
     }
 
@@ -354,6 +380,8 @@ public sealed class SocialInterruptionMinigame : MonoBehaviour
             case RhythmInput.Down: return "↓";
             case RhythmInput.Left: return "←";
             case RhythmInput.Right: return "→";
+            case RhythmInput.Q: return MinigameInputLabels.Q;
+            case RhythmInput.E: return MinigameInputLabels.E;
             default: return input.ToString();
         }
     }

@@ -6,6 +6,9 @@ using UnityEngine;
 
 public static class ClassroomService
 {
+    private const int TeacherClassroomLimit = 4;
+    private const string TeacherClassroomLimitMessage =
+        "You can have up to four classrooms. Delete one in Manage Classrooms to make room.";
     private const string CreateClassroomScriptName = "CreateClassroom";
     private const string ListTeacherClassroomsScriptName = "ListTeacherClassrooms";
     private const string JoinClassroomScriptName = "JoinClassroom";
@@ -26,8 +29,21 @@ public static class ClassroomService
                 "Verified Teacher access is required.");
         }
 
-        if (string.IsNullOrWhiteSpace(roomName))
+        string trimmedRoomName = roomName?.Trim() ?? string.Empty;
+        if (trimmedRoomName.Length == 0)
             return ClassroomOperationResult.Failed("Enter a classroom name.");
+        if (trimmedRoomName.Length < 3 || trimmedRoomName.Length > 50)
+            return ClassroomOperationResult.Failed("Use 3 to 50 characters for the classroom name.");
+
+        TeacherClassroomListResult rooms = await GetTeacherClassroomsAsync();
+        if (!rooms.Success)
+        {
+            return ClassroomOperationResult.Failed(
+                "Could not check your classroom count. Please try again.");
+        }
+
+        if (rooms.Classrooms.Count >= TeacherClassroomLimit)
+            return ClassroomOperationResult.Failed(TeacherClassroomLimitMessage);
 
         try
         {
@@ -36,7 +52,7 @@ public static class ClassroomService
                     CreateClassroomScriptName,
                     new Dictionary<string, object>
                     {
-                        ["roomName"] = roomName.Trim()
+                        ["roomName"] = trimmedRoomName
                     });
 
             return classroom != null && !string.IsNullOrWhiteSpace(classroom.roomId)
@@ -45,7 +61,11 @@ public static class ClassroomService
         }
         catch (Exception exception)
         {
-            return ClassroomOperationResult.Failed(exception.Message);
+            string error = exception.Message.IndexOf(
+                "A Teacher may own at most four classrooms", StringComparison.OrdinalIgnoreCase) >= 0
+                ? TeacherClassroomLimitMessage
+                : exception.Message;
+            return ClassroomOperationResult.Failed(error);
         }
     }
 

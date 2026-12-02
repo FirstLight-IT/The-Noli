@@ -13,6 +13,7 @@ public class ArtifactJournalController : MonoBehaviour
 
     [Header("Right Page Details")]
     [SerializeField] private Image detailImage;
+    [SerializeField] private Image detailPhotoBackground;
     [SerializeField] private TMP_Text detailName;
     [SerializeField] private TMP_Text detailDescription;
     [SerializeField] private TMP_Text detailLocation;
@@ -81,11 +82,7 @@ public class ArtifactJournalController : MonoBehaviour
         selectedSlot = slot;
         ArtifactInfoSO artifact = slot.Data;
 
-        if (detailImage != null)
-        {
-            detailImage.sprite = artifact.Image;
-            detailImage.enabled = artifact.Image != null;
-        }
+        SetDetailArtwork(artifact);
 
         if (detailName != null)
             detailName.SetText(artifact.DisplayName);
@@ -119,12 +116,27 @@ public class ArtifactJournalController : MonoBehaviour
     public void ClearDetails()
     {
         selectedSlot = null;
-        if (detailImage != null) { detailImage.sprite = null; detailImage.enabled = false; }
+        SetDetailArtwork(null);
         if (detailName != null) detailName.SetText(string.Empty);
         if (detailDescription != null) detailDescription.SetText(string.Empty);
         if (detailLocation != null) detailLocation.SetText(string.Empty);
         if (selectionPrompt != null) selectionPrompt.SetActive(true);
         RefreshSlots();
+    }
+
+    private void SetDetailArtwork(ArtifactInfoSO artifact)
+    {
+        Sprite image = artifact != null ? artifact.Image : null;
+        bool usePhotoBackground = detailPhotoBackground != null && image != null && artifact.HasFramedArtwork;
+
+        if (detailPhotoBackground != null)
+            detailPhotoBackground.overrideSprite = usePhotoBackground ? image : null;
+
+        if (detailImage != null)
+        {
+            detailImage.sprite = usePhotoBackground ? null : image;
+            detailImage.enabled = !usePhotoBackground && image != null;
+        }
     }
 
     private static string FormatLocation(string roomID)

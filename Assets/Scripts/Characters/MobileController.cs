@@ -1,28 +1,14 @@
-using TMPro;
 using UnityEngine;
-using UnityEngine.UI;
 
 [DisallowMultipleComponent]
 [RequireComponent(typeof(Canvas))]
 public sealed class MobileController : MonoBehaviour
 {
-    private static readonly Color JoystickBackgroundColor =
-        new(0.035f, 0.055f, 0.075f, 0.72f);
-    private static readonly Color JoystickHandleColor =
-        new(0.91f, 0.72f, 0.34f, 0.96f);
-    private static readonly Color PrimaryButtonColor =
-        new(0.56f, 0.16f, 0.12f, 0.94f);
-    private static readonly Color SecondaryButtonColor =
-        new(0.12f, 0.23f, 0.30f, 0.94f);
-    private static readonly Color LabelColor =
-        new(1f, 0.94f, 0.78f, 1f);
-
     [Header("Availability")]
     [SerializeField] private bool showInEditor = true;
     [SerializeField, Range(30, 120)] private int targetFrameRate = 60;
 
     [Header("Layout")]
-    [SerializeField, Min(0f)] private float edgePadding = 32f;
     [SerializeField] private Vector2 joystickSize = new(276f, 276f);
     [SerializeField] private Vector2 joystickHandleSize = new(116f, 116f);
     [SerializeField] private Vector2 primaryButtonSize = new(172f, 172f);
@@ -35,6 +21,10 @@ public sealed class MobileController : MonoBehaviour
     private MobileJoystick joystick;
     private RectTransform primaryButton;
     private RectTransform secondaryButton;
+    private Vector2 joystickBackgroundPosition;
+    private Vector2 joystickHandlePosition;
+    private Vector2 primaryButtonPosition;
+    private Vector2 secondaryButtonPosition;
     private Rect lastSafeArea;
     private int lastScreenWidth;
     private int lastScreenHeight;
@@ -55,7 +45,6 @@ public sealed class MobileController : MonoBehaviour
         controlsCanvas = GetComponent<Canvas>();
         canvasRect = transform as RectTransform;
         ResolveControls();
-        ConfigurePresentation();
         ApplySafeAreaLayout(force: true);
     }
 
@@ -68,6 +57,16 @@ public sealed class MobileController : MonoBehaviour
     private void LateUpdate()
     {
         ApplySafeAreaLayout(force: false);
+        UpdateJoystickVisibility();
+    }
+
+    private void UpdateJoystickVisibility()
+    {
+        bool visible = !InventoryController.IsJournalOpen && !MissionController.IsAnyDialogueActive();
+        if (joystickBackground != null && joystickBackground.gameObject.activeSelf != visible)
+            joystickBackground.gameObject.SetActive(visible);
+        if (joystickHandle != null && joystickHandle.gameObject.activeSelf != visible)
+            joystickHandle.gameObject.SetActive(visible);
     }
 
     private void ResolveControls()
@@ -78,6 +77,12 @@ public sealed class MobileController : MonoBehaviour
             joystickHandle.TryGetComponent(out joystick);
         primaryButton = FindRectTransform("A Button");
         secondaryButton = FindRectTransform("B Button");
+
+        // Use the scene layout as the baseline for every safe-area update.
+        joystickBackgroundPosition = joystickBackground?.anchoredPosition ?? Vector2.zero;
+        joystickHandlePosition = joystickHandle?.anchoredPosition ?? Vector2.zero;
+        primaryButtonPosition = primaryButton?.anchoredPosition ?? Vector2.zero;
+        secondaryButtonPosition = secondaryButton?.anchoredPosition ?? Vector2.zero;
     }
 
     private RectTransform FindRectTransform(string objectName)
@@ -91,61 +96,6 @@ public sealed class MobileController : MonoBehaviour
 
         Debug.LogError($"Mobile control '{objectName}' is missing.", this);
         return null;
-    }
-
-    private void ConfigurePresentation()
-    {
-        ConfigureGraphic(joystickBackground, JoystickBackgroundColor);
-        ConfigureGraphic(joystickHandle, JoystickHandleColor);
-        ConfigureActionButton(primaryButton, PrimaryButtonColor, "A", "INTERACT");
-        ConfigureActionButton(secondaryButton, SecondaryButtonColor, "B", "JOURNAL");
-    }
-
-    private static void ConfigureGraphic(RectTransform target, Color color)
-    {
-        if (target == null || !target.TryGetComponent(out Image image))
-            return;
-
-        image.color = color;
-        image.preserveAspect = true;
-    }
-
-    private static void ConfigureActionButton(
-        RectTransform target,
-        Color normalColor,
-        string buttonName,
-        string actionName)
-    {
-        if (target == null)
-            return;
-
-        if (target.TryGetComponent(out Image image))
-        {
-            image.color = normalColor;
-            image.preserveAspect = true;
-        }
-
-        if (target.TryGetComponent(out Button button))
-        {
-            ColorBlock colors = button.colors;
-            colors.normalColor = Color.white;
-            colors.highlightedColor = new Color(1.08f, 1.08f, 1.08f, 1f);
-            colors.pressedColor = new Color(0.72f, 0.72f, 0.72f, 1f);
-            colors.selectedColor = Color.white;
-            colors.fadeDuration = 0.08f;
-            button.colors = colors;
-        }
-
-        TMP_Text label = target.GetComponentInChildren<TMP_Text>(true);
-        if (label == null)
-            return;
-
-        label.text = $"<size=46><b>{buttonName}</b></size>\n<size=17>{actionName}</size>";
-        label.color = LabelColor;
-        label.fontStyle = FontStyles.Normal;
-        label.alignment = TextAlignmentOptions.Center;
-        label.lineSpacing = -32f;
-        label.raycastTarget = false;
     }
 
     private void ApplySafeAreaLayout(bool force)
@@ -170,72 +120,43 @@ public sealed class MobileController : MonoBehaviour
 
         float unitsPerPixelX = canvasBounds.width / Screen.width;
         float unitsPerPixelY = canvasBounds.height / Screen.height;
-        float safeLeft = safeArea.xMin * unitsPerPixelX;
-        float safeRight = (Screen.width - safeArea.xMax) * unitsPerPixelX;
-        float safeBottom = safeArea.yMin * unitsPerPixelY;
+        Vector2 bottomLeftInset = new(safeArea.xMin * unitsPerPixelX, safeArea.yMin * unitsPerPixelY);
+        Vector2 topRightInset = new(
+            (Screen.width - safeArea.xMax) * unitsPerPixelX,
+            (Screen.height - safeArea.yMax) * unitsPerPixelY);
 
         if (joystick != null)
             joystick.CancelDrag();
 
-        SetBottomLeft(
-            joystickBackground,
-            joystickSize,
-            new Vector2(
-                safeLeft + edgePadding + joystickSize.x * 0.5f,
-                safeBottom + edgePadding + joystickSize.y * 0.5f));
-        SetBottomLeft(
-            joystickHandle,
-            joystickHandleSize,
-            new Vector2(
-                safeLeft + edgePadding + joystickSize.x * 0.5f,
-                safeBottom + edgePadding + joystickSize.y * 0.5f));
-
-        SetBottomRight(
-            primaryButton,
-            primaryButtonSize,
-            new Vector2(
-                -(safeRight + edgePadding + primaryButtonSize.x * 0.5f),
-                safeBottom + edgePadding + primaryButtonSize.y * 0.5f));
-        SetBottomRight(
-            secondaryButton,
-            secondaryButtonSize,
-            new Vector2(
-                -(safeRight + edgePadding + primaryButtonSize.x + 20f +
-                  secondaryButtonSize.x * 0.5f),
-                safeBottom + edgePadding + secondaryButtonSize.y * 0.5f - 18f));
+        ApplySafeArea(joystickBackground, joystickSize, joystickBackgroundPosition, bottomLeftInset, topRightInset);
+        ApplySafeArea(joystickHandle, joystickHandleSize, joystickHandlePosition, bottomLeftInset, topRightInset);
+        ApplySafeArea(primaryButton, primaryButtonSize, primaryButtonPosition, bottomLeftInset, topRightInset);
+        ApplySafeArea(secondaryButton, secondaryButtonSize, secondaryButtonPosition, bottomLeftInset, topRightInset);
 
         lastSafeArea = safeArea;
         lastScreenWidth = Screen.width;
         lastScreenHeight = Screen.height;
     }
 
-    private static void SetBottomLeft(
+    private static void ApplySafeArea(
         RectTransform target,
         Vector2 size,
-        Vector2 position)
+        Vector2 scenePosition,
+        Vector2 bottomLeftInset,
+        Vector2 topRightInset)
     {
         if (target == null)
             return;
 
-        target.anchorMin = Vector2.zero;
-        target.anchorMax = Vector2.zero;
-        target.pivot = new Vector2(0.5f, 0.5f);
+        Vector2 anchorMin = target.anchorMin;
+        Vector2 anchorMax = target.anchorMax;
+        Vector2 pivot = target.pivot;
+        float anchorX = Mathf.Lerp(anchorMin.x, anchorMax.x, pivot.x);
+        float anchorY = Mathf.Lerp(anchorMin.y, anchorMax.y, pivot.y);
+        Vector2 safeOffset = new(
+            Mathf.Lerp(bottomLeftInset.x, -topRightInset.x, anchorX),
+            Mathf.Lerp(bottomLeftInset.y, -topRightInset.y, anchorY));
         target.sizeDelta = size;
-        target.anchoredPosition = position;
-    }
-
-    private static void SetBottomRight(
-        RectTransform target,
-        Vector2 size,
-        Vector2 position)
-    {
-        if (target == null)
-            return;
-
-        target.anchorMin = Vector2.right;
-        target.anchorMax = Vector2.right;
-        target.pivot = new Vector2(0.5f, 0.5f);
-        target.sizeDelta = size;
-        target.anchoredPosition = position;
+        target.anchoredPosition = scenePosition + safeOffset;
     }
 }

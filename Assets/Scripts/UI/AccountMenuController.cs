@@ -318,6 +318,7 @@ public sealed class AccountMenuController : MonoBehaviour
         accountDetailsRoot.SetActive(true);
         teacherDetailsRoot.SetActive(false);
         switchModeButton.gameObject.SetActive(true);
+        sessionStatusText.gameObject.SetActive(true);
         titleText.SetText(isRegisterMode ? "Create Account" : "Sign In");
         RefreshPrimaryButtonText();
         statusText.SetText(string.Empty);
@@ -328,6 +329,7 @@ public sealed class AccountMenuController : MonoBehaviour
         accountDetailsRoot.SetActive(false);
         teacherDetailsRoot.SetActive(true);
         switchModeButton.gameObject.SetActive(false);
+        sessionStatusText.gameObject.SetActive(false);
         titleText.SetText("Teacher Information");
         statusText.SetText(string.Empty);
     }
@@ -620,9 +622,13 @@ public sealed class AccountMenuController : MonoBehaviour
         bool signedIn = PlayerSession.IsSignedIn;
         signedOutRoot.SetActive(!signedIn);
         signedInRoot.SetActive(signedIn);
+        bool showingTeacherDetails = !signedIn && teacherDetailsRoot.activeSelf;
         titleText.SetText(signedIn
             ? "Account"
-            : isRegisterMode ? "Create Account" : "Sign In");
+            : showingTeacherDetails
+                ? "Teacher Information"
+                : isRegisterMode ? "Create Account" : "Sign In");
+        sessionStatusText.gameObject.SetActive(!showingTeacherDetails);
         sessionStatusText.SetText(signedIn
             ? $"Playing as {PlayerSession.CurrentAccount.inGameName}"
             : "Playing as Guest");

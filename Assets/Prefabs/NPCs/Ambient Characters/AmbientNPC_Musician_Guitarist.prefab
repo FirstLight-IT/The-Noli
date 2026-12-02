@@ -38,7 +38,7 @@ PrefabInstance:
       objectReference: {fileID: -8409813266451620340, guid: 95f3417a5020f6e4eb1ec6077040d09c, type: 3}
     - target: {fileID: 2692702913631902986, guid: 7a2be664e55ba3e468bf14c0710f14ff, type: 3}
       propertyPath: m_SortingOrder
-      value: -10
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 2692702913631902986, guid: 7a2be664e55ba3e468bf14c0710f14ff, type: 3}
       propertyPath: m_WasSpriteAssigned
@@ -99,6 +99,14 @@ PrefabInstance:
     - target: {fileID: 8070450532247928830, guid: 7a2be664e55ba3e468bf14c0710f14ff, type: 3}
       propertyPath: turnTowardNearbyPlayer
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8629858434622497146, guid: 7a2be664e55ba3e468bf14c0710f14ff, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0.276
+      objectReference: {fileID: 0}
+    - target: {fileID: 8629858434622497146, guid: 7a2be664e55ba3e468bf14c0710f14ff, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 3.051
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

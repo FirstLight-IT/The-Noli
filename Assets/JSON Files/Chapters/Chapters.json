@@ -5,22 +5,40 @@
     {
       "chapterId": "chapter_1",
       "languages": [
-        { "languageCode": "en", "chapterLabel": "Chapter I", "title": "The Social Gathering" },
-        { "languageCode": "fil", "chapterLabel": "Kabanata I", "title": "Isang Handaan" }
+        { "languageCode": "en", "chapterLabel": "Chapter I", "title": "The Social Gathering",
+          "reflectionHeading": "Reflection",
+          "reflection": "At Capitan Tiago’s gathering, the guests’ conversation shows who can speak freely and who is expected to stay quiet. In a fair society, everyone deserves to be heard, regardless of rank or background."
+        },
+        { "languageCode": "fil", "chapterLabel": "Kabanata I", "title": "Isang Handaan",
+          "reflectionHeading": "Pagninilay",
+          "reflection": "Sa pagtitipon ni Kapitan Tiago, makikita sa usapan ng mga panauhin kung sino ang malayang makapagsalita at kung sino ang inaasahang manahimik. Sa isang makatarungang lipunan, karapatan ng bawat isa na mapakinggan, anuman ang kanyang katayuan o pinagmulan."
+        }
       ]
     },
     {
       "chapterId": "chapter_2",
       "languages": [
-        { "languageCode": "en", "chapterLabel": "Chapter II", "title": "Crisostomo Ibarra" },
-        { "languageCode": "fil", "chapterLabel": "Kabanata II", "title": "Si Crisostomo Ibarra" }
+        { "languageCode": "en", "chapterLabel": "Chapter II", "title": "Crisostomo Ibarra",
+          "reflectionHeading": "Reflection",
+          "reflection": "When Ibarra returns, Padre Damaso denies that he was close to Ibarra’s father, while the lieutenant remembers him with respect. Ibarra still has questions about his father’s death. When people tell different stories about the same person, listen carefully and seek more information before drawing a conclusion."
+        },
+        { "languageCode": "fil", "chapterLabel": "Kabanata II", "title": "Si Crisostomo Ibarra",
+          "reflectionHeading": "Pagninilay",
+          "reflection": "Sa pagbabalik ni Ibarra, itinanggi ni Padre Damaso na malapit siya sa ama ni Ibarra, samantalang mataas ang pagtingin ng tenyente sa kanyang ama. Marami pang tanong si Ibarra tungkol sa pagkamatay ng kanyang ama. Kapag magkakaiba ang kuwento ng mga tao tungkol sa iisang tao, makinig nang mabuti at alamin muna ang iba pang detalye bago humusga."
+        }
       ]
     },
     {
       "chapterId": "chapter_3",
       "languages": [
-        { "languageCode": "en", "chapterLabel": "Chapter III", "title": "The Dinner" },
-        { "languageCode": "fil", "chapterLabel": "Kabanata III", "title": "Ang Hapunan" }
+        { "languageCode": "en", "chapterLabel": "Chapter III", "title": "The Dinner",
+          "reflectionHeading": "Reflection",
+          "reflection": "At dinner, Padre Damaso belittles Ibarra in front of the guests. Ibarra replies calmly and excuses himself. You can stand up for your dignity without insulting someone back, even when that person holds a position of authority."
+        },
+        { "languageCode": "fil", "chapterLabel": "Kabanata III", "title": "Ang Hapunan",
+          "reflectionHeading": "Pagninilay",
+          "reflection": "Sa hapunan, minaliit ni Padre Damaso si Ibarra sa harap ng mga panauhin. Mahinahon siyang sumagot at saka nagpaalam. Maipagtatanggol mo ang iyong dignidad nang hindi gumaganti ng pang-iinsulto, kahit may kapangyarihan ang taong nangmaliit sa iyo."
+        }
       ]
     }
   ]

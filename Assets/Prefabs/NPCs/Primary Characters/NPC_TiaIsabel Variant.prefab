@@ -30,7 +30,7 @@ PrefabInstance:
       objectReference: {fileID: 1809839250, guid: 3fda568a158d0f142874e1899b5b7376, type: 3}
     - target: {fileID: 2679655459794864117, guid: 6b77bf7bf5a0be941869efce0ab20e1f, type: 3}
       propertyPath: m_SortingOrder
-      value: 8
+      value: 18
       objectReference: {fileID: 0}
     - target: {fileID: 2679655459794864117, guid: 6b77bf7bf5a0be941869efce0ab20e1f, type: 3}
       propertyPath: m_WasSpriteAssigned
@@ -39,6 +39,14 @@ PrefabInstance:
     - target: {fileID: 3218877588243375966, guid: 6b77bf7bf5a0be941869efce0ab20e1f, type: 3}
       propertyPath: m_Name
       value: NPC_TiaIsabel Variant
+      objectReference: {fileID: 0}
+    - target: {fileID: 4453196482494511928, guid: 6b77bf7bf5a0be941869efce0ab20e1f, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0.371
+      objectReference: {fileID: 0}
+    - target: {fileID: 4453196482494511928, guid: 6b77bf7bf5a0be941869efce0ab20e1f, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 3.084
       objectReference: {fileID: 0}
     - target: {fileID: 4841651614044349348, guid: 6b77bf7bf5a0be941869efce0ab20e1f, type: 3}
       propertyPath: routes.Array.size

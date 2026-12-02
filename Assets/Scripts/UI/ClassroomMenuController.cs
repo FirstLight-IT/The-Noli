@@ -46,8 +46,6 @@ public sealed class ClassroomMenuController : MonoBehaviour
     private bool isBusy;
     private readonly List<ClassroomSummary> teacherClassrooms = new();
     private int selectedClassroomIndex;
-    private readonly List<ClassroomMemberSummary> selectedClassroomMembers = new();
-    private bool selectedClassroomDetailsLoaded;
     private readonly List<ClassroomMembership> playerClassrooms = new();
     private int selectedPlayerClassroomIndex;
     private string playerClassroomNotice = string.Empty;
@@ -327,6 +325,8 @@ public sealed class ClassroomMenuController : MonoBehaviour
             RenderJoinedClassroomCards();
             RenderJoinedClassroom();
         }, selectedPlayerClassroomIndex,
+        Color.white,
+        new Color(0.82f, 0.76f, 0.75f, 1f),
         _ => "Play",
         index =>
         {
@@ -499,6 +499,7 @@ public sealed class ClassroomMenuController : MonoBehaviour
         }
 
         classroomNameInput.text = string.Empty;
+        ShowTeacherOptions();
         statusText.SetText(
             $"{result.Classroom.roomName} created.\nJoin code: {result.Classroom.joinCode}");
     }
@@ -541,51 +542,21 @@ public sealed class ClassroomMenuController : MonoBehaviour
         statusText.SetText(teacherClassrooms.Count == 0
             ? "You have not created any classrooms yet."
             : $"{teacherClassrooms.Count} classroom(s) found.");
-        RenderManagedClassroomCards();
-        RefreshSelectedClassroomDetails();
+        RenderManagedClassroom();
     }
 
     private void ShowPreviousClassroom()
     {
         if (selectedClassroomIndex > 0)
             selectedClassroomIndex--;
-        RefreshSelectedClassroomDetails();
+        RenderManagedClassroom();
     }
 
     private void ShowNextClassroom()
     {
         if (selectedClassroomIndex + 1 < teacherClassrooms.Count)
             selectedClassroomIndex++;
-        RefreshSelectedClassroomDetails();
-    }
-
-    private async void RefreshSelectedClassroomDetails()
-    {
-        selectedClassroomMembers.Clear();
-        selectedClassroomDetailsLoaded = false;
         RenderManagedClassroom();
-        if (teacherClassrooms.Count == 0 || isBusy)
-            return;
-
-        isBusy = true;
-        SetInteractable(false);
-        try
-        {
-            IReadOnlyList<ClassroomMemberSummary> members = await ClassroomService
-                .GetClassroomMembersAsync(teacherClassrooms[selectedClassroomIndex].roomId);
-            selectedClassroomMembers.AddRange(members);
-            selectedClassroomDetailsLoaded = true;
-        }
-        catch (System.Exception exception)
-        {
-            statusText.SetText(exception.Message);
-        }
-        finally
-        {
-            isBusy = false;
-            SetInteractable(true);
-            RenderManagedClassroom();
-        }
     }
 
     private async void ToggleClassroomStatus()
@@ -615,8 +586,6 @@ public sealed class ClassroomMenuController : MonoBehaviour
             teacherClassrooms.RemoveAt(selectedClassroomIndex);
             selectedClassroomIndex = Mathf.Clamp(selectedClassroomIndex, 0,
                 Mathf.Max(0, teacherClassrooms.Count - 1));
-            selectedClassroomMembers.Clear();
-            selectedClassroomDetailsLoaded = false;
             statusText.SetText("Classroom deleted. Its historical data was preserved.");
         }
         catch (System.Exception exception)
@@ -649,23 +618,13 @@ public sealed class ClassroomMenuController : MonoBehaviour
         }
 
         ClassroomSummary room = teacherClassrooms[selectedClassroomIndex];
-        int activeMembers = selectedClassroomMembers.FindAll(
-            member => member.status == "Active").Count;
-        System.Text.StringBuilder roster = new();
-        if (selectedClassroomMembers.Count == 0)
-            roster.Append("No students yet.");
-        else
-        {
-            foreach (ClassroomMemberSummary member in selectedClassroomMembers)
-                roster.AppendLine($"• {member.inGameName} — {member.status}");
-        }
-
         managedClassroomText.SetText(
             $"Classroom {selectedClassroomIndex + 1} of {teacherClassrooms.Count}\n\n" +
             $"{room.roomName}\n" +
             $"Join code: {room.joinCode}\n" +
             $"Status: {room.status}\n" +
-            $"Active students: {activeMembers}\n\nSTUDENT ROSTER\n{roster}");
+            $"Active students: {room.memberCount}");
+        toggleClassroomStatusButton.interactable = !isBusy;
         SetButtonLabel(toggleClassroomStatusButton,
             "Delete Classroom");
         RenderManagedClassroomCards();
@@ -680,33 +639,14 @@ public sealed class ClassroomMenuController : MonoBehaviour
                              $"Status: {room.status}\n" +
                              $"Active students: {room.memberCount}";
 
-            if (index == selectedClassroomIndex && selectedClassroomDetailsLoaded)
-            {
-                details += "\n\nSTUDENT ROSTER";
-                if (selectedClassroomMembers.Count == 0)
-                {
-                    details += "\nNo students yet.";
-                }
-                else
-                {
-                    int visibleCount = Mathf.Min(selectedClassroomMembers.Count, 6);
-                    for (int memberIndex = 0; memberIndex < visibleCount; memberIndex++)
-                    {
-                        ClassroomMemberSummary member = selectedClassroomMembers[memberIndex];
-                        details += $"\n• {member.inGameName} — {member.status}";
-                    }
-                    if (selectedClassroomMembers.Count > visibleCount)
-                        details += $"\n+{selectedClassroomMembers.Count - visibleCount} more";
-                }
-            }
-
             return (room.roomName, details);
         }, index =>
         {
             selectedClassroomIndex = index;
-            RenderManagedClassroomCards();
-            RefreshSelectedClassroomDetails();
+            RenderManagedClassroom();
         }, selectedClassroomIndex,
+        Color.white,
+        new Color(0.76f, 0.82f, 0.86f, 1f),
         _ => "Dashboard",
         index =>
         {
@@ -773,6 +713,8 @@ public sealed class ClassroomMenuController : MonoBehaviour
         System.Func<int, (string title, string details)> content,
         System.Action<int> select,
         int selectedIndex,
+        Color selectedBackground,
+        Color idleBackground,
         System.Func<int, string> primaryLabel,
         System.Action<int> primaryAction,
         System.Func<int, string> secondaryLabel,
@@ -791,15 +733,16 @@ public sealed class ClassroomMenuController : MonoBehaviour
 
             int capturedIndex = index;
             (string title, string details) = content(index);
-            Image background = card.GetComponent<Image>();
+            Button cardButton = card.GetComponent<Button>();
+            Graphic background = cardButton.targetGraphic;
             if (background != null)
                 background.color = index == selectedIndex
-                    ? new Color(0.25f, 0.48f, 0.62f, 0.96f)
-                    : new Color(0.12f, 0.18f, 0.24f, 0.92f);
-            Button cardButton = card.GetComponent<Button>();
+                    ? selectedBackground
+                    : idleBackground;
             cardButton.onClick.RemoveAllListeners();
             cardButton.onClick.AddListener(() => select(capturedIndex));
-            TMP_Text[] texts = card.GetComponentsInChildren<TMP_Text>(true);
+            Transform textRoot = background != null ? background.transform : card.transform;
+            TMP_Text[] texts = textRoot.GetComponentsInChildren<TMP_Text>(true);
             if (texts.Length > 0)
                 texts[0].SetText(title);
             if (texts.Length > 1)

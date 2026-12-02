@@ -86,20 +86,31 @@ public class InteractionDetector : MonoBehaviour
     {
         IInteractable closest = null;
         float closestSqrDist = float.MaxValue;
-        Vector2 myPos = transform.position;
+        float highlightedSqrDist = float.MaxValue;
+        Vector2 playerPosition = facingTarget != null ? facingTarget.position : transform.position;
 
-        foreach (var kvp in interactablesInRange)
+        foreach (var entry in interactablesInRange)
         {
-            if (!kvp.Value.canInteract())
+            Collider2D collider = entry.Key;
+            if (collider == null || !collider.enabled || !collider.gameObject.activeInHierarchy ||
+                !entry.Value.canInteract())
+            {
                 continue;
+            }
 
-            float sqrDist = (myPos - (Vector2)kvp.Key.transform.position).sqrMagnitude;
+            float sqrDist = (playerPosition - collider.ClosestPoint(playerPosition)).sqrMagnitude;
+            if (ReferenceEquals(entry.Value, highlightedInteractable))
+                highlightedSqrDist = Mathf.Min(highlightedSqrDist, sqrDist);
+
             if (sqrDist < closestSqrDist)
             {
                 closestSqrDist = sqrDist;
-                closest = kvp.Value;
+                closest = entry.Value;
             }
         }
+
+        if (closest != null && Mathf.Approximately(closestSqrDist, highlightedSqrDist))
+            return highlightedInteractable;
 
         return closest;
     }

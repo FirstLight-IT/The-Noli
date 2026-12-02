@@ -26,6 +26,11 @@ public class MissionController : MonoBehaviour
     [SerializeField] private TMP_Text completedMissionNameText;
     [SerializeField, Min(0f)] private float completionDisplayDuration = 3f;
 
+    [Header("Sound Effects")]
+    [SerializeField] private AudioClip subMissionCompletedClip;
+    [SerializeField] private AudioClip missionCompletedClip;
+
+    private AudioSource completionAudio;
     private readonly Dictionary<string, Mission> missions = new();
     private MissionInfoSO[] activeMissionInfos = Array.Empty<MissionInfoSO>();
     private Mission activeMission;
@@ -477,17 +482,23 @@ public class MissionController : MonoBehaviour
             return;
         }
 
+        bool completedObjective = activeStep != null && activeStep.ShowAsPlayerObjective;
         if (activeStep != null)
             Destroy(activeStep.gameObject);
 
         activeStep = null;
         activeMission.CurrentStepIndex++;
+        if (completedObjective && activeMission.HasAnotherStep)
+            AudioVolumeSource.PlayGameplayOneShot(gameObject, ref completionAudio, subMissionCompletedClip);
+
         ActivateCurrentStep();
         OnMissionStepAdvanced?.Invoke(missionId, stepIndex);
     }
 
     private void CompleteActiveMission()
     {
+        AudioVolumeSource.PlayGameplayOneShot(gameObject, ref completionAudio, missionCompletedClip);
+
         Mission completedMission = activeMission;
         completedMission.State = MissionState.Finished;
         activeMission = null;
@@ -509,6 +520,9 @@ public class MissionController : MonoBehaviour
 
     private IEnumerator ShowMissionCompletion(string completedMissionId, string completedMissionName)
     {
+        if (ChapterController.Instance?.TryFadeDirectlyToQuiz(completedMissionId) == true)
+            yield break;
+
         isShowingMissionCompletion = true;
 
         // A mission can finish from the same interaction that opens dialogue.
@@ -536,7 +550,7 @@ public class MissionController : MonoBehaviour
         TryStartNextAutomaticMission();
     }
 
-    private static bool IsAnyDialogueActive()
+    internal static bool IsAnyDialogueActive()
     {
         return (NarrationController.Instance != null && NarrationController.Instance.IsNarrationActive) ||
                (DialogueController.Instance != null && DialogueController.Instance.IsDialogueActive) ||

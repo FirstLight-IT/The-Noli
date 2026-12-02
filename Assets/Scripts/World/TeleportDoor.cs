@@ -3,6 +3,9 @@ using UnityEngine;
 [RequireComponent(typeof(Collider2D))]
 public class TeleportDoor : MonoBehaviour
 {
+    private const string DefaultLockedDialogue = "I really shouldn't be snooping around right now.";
+    private const string DefaultLockedDialogueFilipino = "Hindi muna ako dapat mag-usisa rito.";
+
     [Header("Teleport Settings")]
     [SerializeField] private Transform destination;
     [SerializeField, Min(0f)] private float teleportCooldown = 0.35f;
@@ -12,12 +15,15 @@ public class TeleportDoor : MonoBehaviour
     [SerializeField] private Transform npcDestination;
 
     [Header("Mission Lock")]
-    [Tooltip("Leave empty for a door that is always unlocked.")]
+    [Tooltip("Unlock as soon as this mission starts.")]
     [SerializeField] private MissionInfoSO unlockWhenMissionStarts;
+    [Tooltip("When assigned, the door unlocks only during the final step of this mission. A mission trigger can handle passage when the destination is empty.")]
+    [SerializeField] private MissionInfoSO unlockOnFinalStepOfMission;
     [Tooltip("The door also unlocks when any mission in this list has started.")]
     [SerializeField] private MissionInfoSO[] additionalUnlockWhenAnyMissionStarts = new MissionInfoSO[0];
-    [SerializeField, TextArea] private string lockedDialogue =
-        "I really shouldn't be snooping around right now.";
+    [SerializeField, TextArea] private string lockedDialogue = DefaultLockedDialogue;
+    [Tooltip("Filipino translation of this door's custom locked dialogue.")]
+    [SerializeField, TextArea] private string lockedDialogueFilipino;
     [SerializeField, Min(0f)] private float lockedDialogueCooldown = 1f;
 
     private static float nextPlayerTeleportTime;
@@ -41,7 +47,7 @@ public class TeleportDoor : MonoBehaviour
 
     private void OnTriggerEnter2D(Collider2D other)
     {
-        if (destination == null)
+        if (destination == null && unlockOnFinalStepOfMission == null)
         {
             return;
         }
@@ -67,6 +73,9 @@ public class TeleportDoor : MonoBehaviour
             return;
         }
 
+        if (destination == null)
+            return;
+
         nextPlayerTeleportTime = Time.time + teleportCooldown;
 
         if (ScreenFade.Instance != null &&
@@ -78,13 +87,15 @@ public class TeleportDoor : MonoBehaviour
         TeleportPlayer(enteringBody);
     }
 
+    public Transform NPCLandingPoint => npcDestination != null ? npcDestination : destination;
+
     public bool TeleportNPC(NPCMover mover)
     {
         if (mover == null)
             return false;
 
         Rigidbody2D npcBody = mover.GetComponent<Rigidbody2D>();
-        Transform npcLandingPoint = npcDestination != null ? npcDestination : destination;
+        Transform npcLandingPoint = NPCLandingPoint;
 
         if (npcBody == null || npcLandingPoint == null)
             return false;
@@ -96,6 +107,14 @@ public class TeleportDoor : MonoBehaviour
 
     private bool IsLocked()
     {
+        MissionController missionController = MissionController.Instance;
+        if (unlockOnFinalStepOfMission != null)
+        {
+            return missionController == null ||
+                   missionController.GetMissionState(unlockOnFinalStepOfMission.MissionId) != MissionState.InProgress ||
+                   missionController.ActiveMissionStepIndex != unlockOnFinalStepOfMission.MissionStepPrefabs.Length - 1;
+        }
+
         bool hasPrimaryUnlockMission = unlockWhenMissionStarts != null;
         bool hasAdditionalUnlockMission = false;
 
@@ -114,7 +133,6 @@ public class TeleportDoor : MonoBehaviour
         if (!hasPrimaryUnlockMission && !hasAdditionalUnlockMission)
             return false;
 
-        MissionController missionController = MissionController.Instance;
         if (missionController == null)
             return true;
 
@@ -144,12 +162,23 @@ public class TeleportDoor : MonoBehaviour
             : null;
 
         if (dialogueController == null ||
-            !dialogueController.ShowCharacterLine(speaker, lockedDialogue))
+            !dialogueController.ShowCharacterLine(speaker, GetLockedDialogue()))
         {
             return;
         }
 
         nextLockedDialogueTime = Time.time + lockedDialogueCooldown;
+    }
+
+    private string GetLockedDialogue()
+    {
+        if (GameLanguage.CurrentCode != "fil")
+            return lockedDialogue;
+
+        if (!string.IsNullOrWhiteSpace(lockedDialogueFilipino))
+            return lockedDialogueFilipino;
+
+        return lockedDialogue == DefaultLockedDialogue ? DefaultLockedDialogueFilipino : lockedDialogue;
     }
 
     private static void Teleport(Rigidbody2D body, Transform landingPoint)

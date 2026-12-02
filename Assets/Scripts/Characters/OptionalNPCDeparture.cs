@@ -34,7 +34,14 @@ public class OptionalNPCDeparture : MonoBehaviour
         SetRewardsActive(false);
 
         if (SaveGameManager.HasActiveChapterWorldFlag(GetDepartureWorldFlag()))
+        {
             ApplyCompletedState();
+        }
+        else if (fixedRoute.IsFollowingNamedRoute(departureRouteId))
+        {
+            departureStarted = true;
+            fixedRoute.TryDisableInteractionUntilRouteCompletes();
+        }
     }
 
     private void OnDisable()
@@ -57,7 +64,8 @@ public class OptionalNPCDeparture : MonoBehaviour
         }
 
         departureStarted = true;
-        npc.SetInteractionEnabled(false);
+        fixedRoute.TryDisableInteractionUntilRouteCompletes();
+        SaveGameManager.RequestAutosave("NPCDepartureStarted");
     }
 
     private void HandleRouteCompleted()

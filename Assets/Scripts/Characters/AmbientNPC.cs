@@ -11,9 +11,17 @@ public class AmbientArtifactHint
 
     [NonSerialized] public int passCount;
     [NonSerialized] public bool isReady;
+    [NonSerialized] public Artifact triggeringPlacement;
 
     public ArtifactInfoSO Artifact => artifact;
     public int PassesRequired => passesRequired;
+
+    public void ResetProgress()
+    {
+        passCount = 0;
+        isReady = false;
+        triggeringPlacement = null;
+    }
 }
 
 public class AmbientNPC : MonoBehaviour, IInteractable
@@ -44,6 +52,7 @@ public class AmbientNPC : MonoBehaviour, IInteractable
     [SerializeField, Min(0f)] private float hintFocusHoldDuration = 0.25f;
     [SerializeField, Min(0.1f)] private float hintReturnDuration = 0.75f;
 
+    private NPCExclamationMarkers exclamationMarkers;
     private AmbientArtifactHint activeHint;
     private int nextDialogueVariation;
     private CinemachineCamera hintCamera;
@@ -76,6 +85,9 @@ public class AmbientNPC : MonoBehaviour, IInteractable
             showHighlight(false);
         }
 
+        if (exclamationIcon != null)
+            exclamationMarkers = exclamationIcon.GetComponent<NPCExclamationMarkers>();
+
         SetHintIcon(false);
     }
 
@@ -99,8 +111,9 @@ public class AmbientNPC : MonoBehaviour, IInteractable
         RestoreHintCameraImmediately();
     }
 
-    private void HandleArtifactPassed(ArtifactInfoSO artifact)
+    private void HandleArtifactPassed(Artifact placement)
     {
+        ArtifactInfoSO artifact = placement != null ? placement.ArtifactData : null;
         if (!interactionEnabled || artifact == null || artifactHints == null)
             return;
 
@@ -113,6 +126,7 @@ public class AmbientNPC : MonoBehaviour, IInteractable
             if (hint.passCount < hint.PassesRequired)
                 continue;
 
+            hint.triggeringPlacement = placement;
             hint.isReady = true;
             SelectReadyHint();
         }
@@ -120,7 +134,7 @@ public class AmbientNPC : MonoBehaviour, IInteractable
 
     private void HandleArtifactDiscovered(ArtifactInfoSO artifact)
     {
-        if (!interactionEnabled || artifact == null || artifactHints == null)
+        if (artifact == null || artifactHints == null)
             return;
 
         foreach (AmbientArtifactHint hint in artifactHints)
@@ -128,8 +142,7 @@ public class AmbientNPC : MonoBehaviour, IInteractable
             if (hint == null || hint.Artifact != artifact)
                 continue;
 
-            hint.passCount = 0;
-            hint.isReady = false;
+            hint.ResetProgress();
         }
 
         SelectReadyHint();
@@ -187,6 +200,13 @@ public class AmbientNPC : MonoBehaviour, IInteractable
         if (!interactionEnabled || DialogueController.Instance == null || npcData == null)
             return;
 
+        if (activeHint != null)
+        {
+            if (!IsHintCameraPanning)
+                StartCoroutine(ShowHintWithCameraPan(activeHint));
+            return;
+        }
+
         string activeMissionId = MissionController.Instance?.ActiveMissionInfo?.MissionId;
         string[] missionDialogue = GetNextDialogue(
             npcData.GetMissionDialogueVariations(activeMissionId));
@@ -197,13 +217,6 @@ public class AmbientNPC : MonoBehaviour, IInteractable
                 missionDialogue,
                 () => NotifyDialogueFinished(),
                 DialogueCameraFocus);
-            return;
-        }
-
-        if (activeHint != null)
-        {
-            if (!IsHintCameraPanning)
-                StartCoroutine(ShowHintWithCameraPan(activeHint));
             return;
         }
 
@@ -241,18 +254,18 @@ public class AmbientNPC : MonoBehaviour, IInteractable
 
     private void FinishHint(AmbientArtifactHint hint)
     {
-        hint.passCount = 0;
-        hint.isReady = false;
+        hint.ResetProgress();
         SelectReadyHint();
     }
 
     private IEnumerator ShowHintWithCameraPan(AmbientArtifactHint hint)
     {
-        if (hint?.Artifact == null ||
-            !Artifact.TryGetByIdInRoom(
-                hint.Artifact.ArtifactID,
-                hint.Artifact.RoomID,
-                out Artifact artifact))
+        if (hint?.Artifact == null)
+            yield break;
+
+        Artifact artifact = hint.triggeringPlacement;
+        if ((artifact == null || !artifact.isActiveAndEnabled) &&
+            !Artifact.TryGetByIdInRoom(hint.Artifact.ArtifactID, hint.Artifact.RoomID, out artifact))
         {
             ShowHintDialogueWithoutPan(hint);
             yield break;
@@ -459,7 +472,16 @@ public class AmbientNPC : MonoBehaviour, IInteractable
 
     private void SetHintIcon(bool visible)
     {
-        if (exclamationIcon != null)
-            exclamationIcon.SetActive(interactionEnabled && visible);
+        bool showHint = interactionEnabled && visible;
+        if (exclamationMarkers != null)
+        {
+            exclamationMarkers.Show(showHint
+                ? NPCExclamationMarkers.Marker.ArtifactHint
+                : NPCExclamationMarkers.Marker.None);
+        }
+        else if (exclamationIcon != null)
+        {
+            exclamationIcon.SetActive(showHint);
+        }
     }
 }

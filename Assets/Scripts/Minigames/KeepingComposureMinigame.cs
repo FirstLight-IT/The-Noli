@@ -35,13 +35,17 @@ public sealed class KeepingComposureMinigame : MonoBehaviour
     [SerializeField] private TMP_Text instructionText;
     [SerializeField] private TMP_Text provocationText;
     [SerializeField] private TMP_Text feedbackText;
+    [SerializeField] private GameObject keyboardHint;
     [SerializeField] private GameObject resultPanel;
     [SerializeField] private TMP_Text resultTitleText;
     [SerializeField] private TMP_Text resultBodyText;
 
+    [Header("Character Visuals")]
+    [SerializeField] private KeepingComposureCharacterVisual damasoVisual;
+    [SerializeField] private KeepingComposureCharacterVisual ibarraVisual;
+
     [Header("Events")]
     [SerializeField] private UnityEvent onGameCompleted;
-    [SerializeField] private UnityEvent onGameFailed;
 
     private static readonly string[] EnglishProvocations =
     {
@@ -68,9 +72,9 @@ public sealed class KeepingComposureMinigame : MonoBehaviour
     private float decisionRemaining;
     private float lineRemaining;
     private float controlledRemaining;
+    private float victoryReactionRemaining;
     private int provocationLineIndex;
     private bool pointerHeld;
-    private bool gameEnded;
     private bool isConfigured;
     private bool usesFilipino;
     private bool waitingForStart;
@@ -93,6 +97,8 @@ public sealed class KeepingComposureMinigame : MonoBehaviour
         }
 
         random = new System.Random();
+        if (keyboardHint != null && MinigameInputLabels.UsesTouch)
+            keyboardHint.SetActive(false);
     }
 
     private void Start() => ShowStartPrompt();
@@ -111,15 +117,18 @@ public sealed class KeepingComposureMinigame : MonoBehaviour
             return;
         }
 
-        if (gameEnded)
+        if (IsComplete)
         {
-            if (WasEPressed())
+            if (victoryReactionRemaining > 0f)
             {
-                if (IsComplete)
-                    ReturnToConversation();
-                else
-                    RestartGame();
+                victoryReactionRemaining -= Time.unscaledDeltaTime;
+                if (victoryReactionRemaining <= 0f)
+                    ShowResult();
+                return;
             }
+
+            if (WasEPressed())
+                ReturnToConversation();
             return;
         }
 
@@ -132,10 +141,10 @@ public sealed class KeepingComposureMinigame : MonoBehaviour
 
     public void RestartGame()
     {
-        if (!isConfigured)
+        if (!isConfigured || victoryReactionRemaining > 0f)
             return;
 
-        if (gameEnded && IsComplete)
+        if (IsComplete)
         {
             ReturnToConversation();
             return;
@@ -146,11 +155,11 @@ public sealed class KeepingComposureMinigame : MonoBehaviour
         composure = startingComposure;
         composureVelocity = 0f;
         pointerHeld = false;
-        gameEnded = false;
         IsComplete = false;
         provocationLineIndex = 0;
         lineRemaining = ProvocationLineSeconds;
         controlledRemaining = 0f;
+        victoryReactionRemaining = 0f;
 
         composureZone.anchoredPosition = Vector2.zero;
         provocationMarker.anchoredPosition = new Vector2(0f, GetVerticalRange(provocationMarker) * 0.45f);
@@ -171,7 +180,7 @@ public sealed class KeepingComposureMinigame : MonoBehaviour
 
     public void SetPointerHeld(bool held)
     {
-        if (!gameEnded)
+        if (!IsComplete)
             pointerHeld = held;
     }
 
@@ -248,9 +257,7 @@ public sealed class KeepingComposureMinigame : MonoBehaviour
         RefreshPresentation(contained);
 
         if (composure >= 1f)
-            FinishGame(true);
-        else if (composure <= 0f)
-            FinishGame(false);
+            FinishGame();
     }
 
     private bool IsProvocationContained()
@@ -288,8 +295,11 @@ public sealed class KeepingComposureMinigame : MonoBehaviour
     private void RefreshPresentation(bool contained)
     {
         composureMeter.value = composure;
+        int percentage = Mathf.RoundToInt(composure * 100f);
         if (composureValueText != null)
-            composureValueText.text = $"{Mathf.RoundToInt(composure * 100f)}%";
+            composureValueText.text = $"{percentage}%";
+        damasoVisual?.ShowComposure(percentage);
+        ibarraVisual?.ShowComposure(percentage);
 
         if (composureZoneImage != null)
             composureZoneImage.color = contained
@@ -306,50 +316,46 @@ public sealed class KeepingComposureMinigame : MonoBehaviour
             feedbackText.text = usesFilipino ? "Huwag magpadala sa galit." : "Do not take the bait.";
     }
 
-    private void FinishGame(bool succeeded)
+    private void FinishGame()
     {
-        gameEnded = true;
-        IsComplete = succeeded;
+        IsComplete = true;
         pointerHeld = false;
 
+        victoryReactionRemaining = damasoVisual != null ? damasoVisual.PlayVictoryReaction() : 0f;
+        if (victoryReactionRemaining <= 0f)
+            ShowResult();
+    }
+
+    private void ShowResult()
+    {
         if (resultPanel != null)
             resultPanel.SetActive(true);
         if (resultTitleText != null)
-            resultTitleText.text = succeeded
-                ? (usesFilipino ? "NANATILING MAHINAHON" : "COMPOSURE KEPT")
-                : (usesFilipino ? "NANAIG ANG GALIT" : "COMPOSURE LOST");
+            resultTitleText.text = usesFilipino ? "NANATILING MAHINAHON" : "COMPOSURE KEPT";
         if (resultBodyText != null)
-            resultBodyText.text = succeeded
-                ? (usesFilipino
-                    ? "Binabati kita! Hindi ka napadala sa pang-uudyok ni Padre Damaso.\n\nPindutin ang E o RETURN upang magpatuloy."
-                    : "Congratulations! You refused to give Fray Damaso the reaction he wanted.\n\nPress E or RETURN to continue.")
-                : (usesFilipino
-                    ? "Nakuha ni Padre Damaso ang reaksiyong nais niya.\n\nPindutin ang E o TRY AGAIN upang subukan muli."
-                    : "Fray Damaso's provocation broke through your restraint.\n\nPress E or TRY AGAIN to retry.");
-        SetActionButtonLabel(succeeded ? "RETURN" : "TRY AGAIN");
-
-        if (succeeded)
-        {
-            onGameCompleted?.Invoke();
-        }
-        else
-            onGameFailed?.Invoke();
+            resultBodyText.text = usesFilipino
+                ? "Binabati kita! Hindi ka napadala sa pang-uudyok ni Padre Damaso.\n\n" + MinigameInputLabels.ReturnPrompt(usesFilipino)
+                : "Congratulations! You refused to give Fray Damaso the reaction he wanted.\n\n" + MinigameInputLabels.ReturnPrompt(usesFilipino);
+        SetActionButtonLabel("RETURN");
+        onGameCompleted?.Invoke();
     }
 
     private void ShowStartPrompt()
     {
         usesFilipino = string.Equals(GameLanguage.CurrentCode, "fil", System.StringComparison.OrdinalIgnoreCase);
         waitingForStart = true;
-        gameEnded = false;
         IsComplete = false;
+        int percentage = Mathf.RoundToInt(startingComposure * 100f);
+        damasoVisual?.ShowComposure(percentage);
+        ibarraVisual?.ShowComposure(percentage);
         if (resultPanel != null)
             resultPanel.SetActive(true);
         if (resultTitleText != null)
             resultTitleText.text = usesFilipino ? "PANATILIHIN ANG HINAHON" : "KEEPING COMPOSURE";
         if (resultBodyText != null)
             resultBodyText.text = usesFilipino
-                ? "Panatilihin ang tukso sa loob ng iyong kontrol.\n\nPindutin ang E o START upang magsimula."
-                : "Keep the bait inside your control.\n\nPress E or START to begin.";
+                ? "Panatilihin ang tukso sa loob ng iyong kontrol.\n\n" + MinigameInputLabels.StartPrompt(usesFilipino)
+                : "Keep the bait inside your control.\n\n" + MinigameInputLabels.StartPrompt(usesFilipino);
         SetActionButtonLabel("START");
     }
 

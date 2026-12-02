@@ -39,6 +39,7 @@ public sealed class MinigameTransitionController : MonoBehaviour
     private float previousTimeScale = 1f;
     private bool timeScaleSuspended;
     private bool usesScreenFade;
+    private MinigameMusic music;
 
     public static bool IsTransitionActive =>
         instance != null && instance.state != TransitionState.Idle;
@@ -135,7 +136,7 @@ public sealed class MinigameTransitionController : MonoBehaviour
         ScreenFade fade = ScreenFade.Instance;
         if (fade != null)
         {
-            usesScreenFade = fade.BeginFadeOut(BeginLoadingAtFullFade);
+            usesScreenFade = fade.BeginFadeOut(BeginLoadingAtFullFade, fadeAudio: true);
             if (!usesScreenFade)
             {
                 ClearTransitionState();
@@ -189,6 +190,12 @@ public sealed class MinigameTransitionController : MonoBehaviour
             yield break;
         }
 
+        foreach (GameObject root in minigameScene.GetRootGameObjects())
+        {
+            if (root.TryGetComponent(out music))
+                break;
+        }
+
         SuspendWorldPresentation(minigameScene);
         state = TransitionState.Playing;
 
@@ -217,25 +224,28 @@ public sealed class MinigameTransitionController : MonoBehaviour
         if (usesScreenFade && ScreenFade.Instance != null)
         {
             if (!ScreenFade.Instance.BeginFadeOut(
-                    () => StartCoroutine(UnloadMinigame())))
+                    () => StartCoroutine(UnloadMinigame()), fadeAudio: true))
             {
                 Debug.LogWarning(
-                    "The minigame fade-out could not start; returning to the conversation immediately.",
+                    "The screen fade-out could not start; fading the minigame music before returning to the conversation.",
                     this);
                 usesScreenFade = false;
-                StartCoroutine(UnloadMinigame());
+                StartCoroutine(UnloadMinigame(fadeMusicSeparately: true));
             }
         }
         else
         {
-            StartCoroutine(UnloadMinigame());
+            StartCoroutine(UnloadMinigame(fadeMusicSeparately: true));
         }
 
         return true;
     }
 
-    private IEnumerator UnloadMinigame()
+    private IEnumerator UnloadMinigame(bool fadeMusicSeparately = false)
     {
+        if (fadeMusicSeparately && music != null)
+            yield return music.FadeOut();
+
         AsyncOperation unloadOperation = SceneManager.UnloadSceneAsync(activeMinigameSceneName);
         if (unloadOperation != null)
             yield return unloadOperation;
@@ -361,6 +371,7 @@ public sealed class MinigameTransitionController : MonoBehaviour
         minigameOpening = null;
         transitionCompleted = null;
         activeMinigameSceneName = null;
+        music = null;
         usesScreenFade = false;
         state = TransitionState.Idle;
     }

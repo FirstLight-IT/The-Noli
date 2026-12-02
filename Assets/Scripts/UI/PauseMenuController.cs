@@ -6,15 +6,7 @@ using UnityEngine.UI;
 
 public sealed class PauseMenuController : MonoBehaviour
 {
-    private enum ConfirmationAction
-    {
-        None,
-        RestartChapter,
-        QuitGame
-    }
-
     private const string DefaultMainMenuScene = "MainMenu";
-    private const string DefaultGameplayScene = "Mansion";
 
     public static bool IsPaused { get; private set; }
 
@@ -26,7 +18,6 @@ public sealed class PauseMenuController : MonoBehaviour
     [Header("Pause Page")]
     [SerializeField] private TMP_Text statusText;
     [SerializeField] private Button resumeButton;
-    [SerializeField] private Button restartChapterButton;
     [SerializeField] private Button returnToMainMenuButton;
     [SerializeField] private Button quitGameButton;
     [SerializeField] private AudioSettingsPanelController audioSettingsPanel;
@@ -40,9 +31,8 @@ public sealed class PauseMenuController : MonoBehaviour
 
     [Header("Scenes")]
     [SerializeField] private string mainMenuSceneName = DefaultMainMenuScene;
-    [SerializeField] private string gameplaySceneName = DefaultGameplayScene;
 
-    private ConfirmationAction pendingAction;
+    private bool awaitingQuitConfirmation;
     private float previousTimeScale = 1f;
     private bool isBusy;
     private bool isLeavingScene;
@@ -56,7 +46,6 @@ public sealed class PauseMenuController : MonoBehaviour
     private void Awake()
     {
         BindButton(resumeButton, Resume);
-        BindButton(restartChapterButton, RequestRestartChapter);
         BindButton(returnToMainMenuButton, SaveAndReturnToMainMenu);
         BindButton(quitGameButton, RequestQuitGame);
         BindButton(confirmButton, ConfirmPendingAction);
@@ -81,7 +70,7 @@ public sealed class PauseMenuController : MonoBehaviour
         {
             if (audioSettingsPanel != null && audioSettingsPanel.IsOpen)
                 audioSettingsPanel.Close();
-            else if (pendingAction != ConfirmationAction.None)
+            else if (awaitingQuitConfirmation)
                 CancelConfirmation();
             else
                 Resume();
@@ -114,7 +103,7 @@ public sealed class PauseMenuController : MonoBehaviour
         Time.timeScale = 0f;
         IsPaused = true;
         SaveGameManager.SetManualPause(true);
-        pendingAction = ConfirmationAction.None;
+        awaitingQuitConfirmation = false;
         isLeavingScene = false;
         audioSettingsPanel?.Close();
         SetStatus(string.Empty);
@@ -129,29 +118,9 @@ public sealed class PauseMenuController : MonoBehaviour
         if (!IsPaused || isBusy)
             return;
 
-        pendingAction = ConfirmationAction.None;
+        awaitingQuitConfirmation = false;
         panelRoot.SetActive(false);
         RestoreGameplayTime();
-    }
-
-    public void RequestRestartChapter()
-    {
-        if (!CanUseMenu())
-            return;
-
-        if (!SaveGameManager.CanRestartActiveChapter(out string error))
-        {
-            SetStatus(error);
-            return;
-        }
-
-        pendingAction = ConfirmationAction.RestartChapter;
-        confirmationTitleText.SetText("Restart Chapter?");
-        confirmationMessageText.SetText(
-            "Mission, position, world, and current quiz progress will restart. " +
-            "Journal unlocks and completed quiz history will stay.");
-        confirmButtonText.SetText("Restart Chapter");
-        ShowConfirmationPage();
     }
 
     public void SaveAndReturnToMainMenu()
@@ -175,7 +144,7 @@ public sealed class PauseMenuController : MonoBehaviour
         if (!CanUseMenu())
             return;
 
-        pendingAction = ConfirmationAction.QuitGame;
+        awaitingQuitConfirmation = true;
         confirmationTitleText.SetText("Quit Game?");
         confirmationMessageText.SetText(
             "Your current progress will be saved before the game closes.");
@@ -188,43 +157,18 @@ public sealed class PauseMenuController : MonoBehaviour
         if (!IsPaused || isBusy)
             return;
 
-        pendingAction = ConfirmationAction.None;
+        awaitingQuitConfirmation = false;
         SetStatus(string.Empty);
         ShowPausePage();
     }
 
     public void ConfirmPendingAction()
     {
-        if (!CanUseMenu() || pendingAction == ConfirmationAction.None)
+        if (!CanUseMenu() || !awaitingQuitConfirmation)
             return;
 
-        ConfirmationAction confirmedAction = pendingAction;
-        BeginBusyState(
-            confirmedAction == ConfirmationAction.RestartChapter
-                ? "Restarting chapter..."
-                : "Saving...");
-
-        if (confirmedAction == ConfirmationAction.RestartChapter)
-        {
-            RestartChapter();
-            return;
-        }
-
+        BeginBusyState("Saving...");
         SaveAndQuit();
-    }
-
-    private void RestartChapter()
-    {
-        string chapterId = SaveGameManager.CurrentData?.activeChapterId;
-
-        if (!SaveGameManager.RestartActiveChapter(out string error))
-        {
-            EndBusyState(error);
-            return;
-        }
-
-        ChapterController.RequestChapter(chapterId);
-        BeginSceneExit(gameplaySceneName);
     }
 
     private void SaveAndQuit()
@@ -236,13 +180,23 @@ public sealed class PauseMenuController : MonoBehaviour
         }
 
         isLeavingScene = true;
-        RestoreGameplayTime();
+
+        void QuitGame()
+        {
+            RestoreGameplayTime();
 
 #if UNITY_EDITOR
-        UnityEditor.EditorApplication.isPlaying = false;
+            UnityEditor.EditorApplication.isPlaying = false;
 #else
-        Application.Quit();
+            Application.Quit();
 #endif
+        }
+
+        if (ScreenFade.Instance == null ||
+            !ScreenFade.Instance.BeginFadeOut(QuitGame, fadeAudio: true))
+        {
+            QuitGame();
+        }
     }
 
     private void BeginSceneExit(string sceneName)
@@ -256,7 +210,7 @@ public sealed class PauseMenuController : MonoBehaviour
         }
 
         if (ScreenFade.Instance == null ||
-            !ScreenFade.Instance.BeginTransition(LoadTargetScene))
+            !ScreenFade.Instance.BeginTransition(LoadTargetScene, fadeAudio: true))
         {
             LoadTargetScene();
         }
@@ -272,7 +226,7 @@ public sealed class PauseMenuController : MonoBehaviour
     private void EndBusyState(string error)
     {
         isBusy = false;
-        pendingAction = ConfirmationAction.None;
+        awaitingQuitConfirmation = false;
         SetButtonsInteractable(true);
         SetStatus(error);
         ShowPausePage();
@@ -306,8 +260,6 @@ public sealed class PauseMenuController : MonoBehaviour
     private void SetButtonsInteractable(bool interactable)
     {
         resumeButton.interactable = interactable;
-        restartChapterButton.interactable = interactable &&
-            SaveGameManager.CanRestartActiveChapter(out _);
         returnToMainMenuButton.interactable = interactable;
         quitGameButton.interactable = interactable;
         confirmButton.interactable = interactable;
@@ -322,7 +274,7 @@ public sealed class PauseMenuController : MonoBehaviour
     private bool TryValidate(out string error)
     {
         if (panelRoot == null || pausePage == null || confirmationPage == null ||
-            resumeButton == null || restartChapterButton == null ||
+            resumeButton == null ||
             returnToMainMenuButton == null || quitGameButton == null ||
             confirmationTitleText == null || confirmationMessageText == null ||
             confirmButtonText == null || confirmButton == null || cancelButton == null)
@@ -331,10 +283,9 @@ public sealed class PauseMenuController : MonoBehaviour
             return false;
         }
 
-        if (string.IsNullOrWhiteSpace(mainMenuSceneName) ||
-            string.IsNullOrWhiteSpace(gameplaySceneName))
+        if (string.IsNullOrWhiteSpace(mainMenuSceneName))
         {
-            error = "Pause Menu Controller needs valid Main Menu and gameplay scene names.";
+            error = "Pause Menu Controller needs a valid Main Menu scene name.";
             return false;
         }
 

@@ -76,7 +76,7 @@ public sealed class ChapterTitleCardController : MonoBehaviour
         SetVisible(false);
     }
 
-    public IEnumerator DisplayChapterCompletion(ChapterDataSO chapter)
+    public IEnumerator DisplayChapterCompletion(ChapterDataSO chapter, bool fadeOutAfterDisplay = false)
     {
         if (chapter == null)
             yield break;
@@ -114,8 +114,8 @@ public sealed class ChapterTitleCardController : MonoBehaviour
         if (completionDisplayDuration > 0f)
             yield return new WaitForSecondsRealtime(completionDisplayDuration);
 
-        // Remain visible while ScreenFade covers the scene. The card disappears
-        // naturally when the quiz scene replaces the current scene.
+        if (fadeOutAfterDisplay)
+            yield return FadeOutCard();
     }
 
     public IEnumerator DisplayPreparedCard(Action onBleedIn)
@@ -129,6 +129,11 @@ public sealed class ChapterTitleCardController : MonoBehaviour
         if (displayDuration > 0f)
             yield return new WaitForSecondsRealtime(displayDuration);
 
+        yield return FadeOutCard(onBleedIn);
+    }
+
+    private IEnumerator FadeOutCard(Action onBleedIn = null)
+    {
         bool bleedInStarted = false;
 
         if (fadeOutDuration > 0f)

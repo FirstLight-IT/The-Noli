@@ -4,6 +4,10 @@ using UnityEngine.InputSystem;
 public class PlayerMovement : MonoBehaviour
 {
     private const float CardinalDominanceThreshold = 0.65f;
+    // Both playable walk cycles plant their feet on frames 4 and 9 of a 0.55-second loop.
+    private const float FirstFootPlant = 0.20f / 0.55f;
+    private const float SecondFootPlant = 0.45f / 0.55f;
+    private static readonly int WalkingState = Animator.StringToHash("Base Layer.walking");
     private static readonly Vector2[] EightWayDirections =
     {
         Vector2.right,
@@ -22,6 +26,13 @@ public class PlayerMovement : MonoBehaviour
     [SerializeField, Range(0f, 0.95f)] private float mobileDeadzone = 0.2f;
     [SerializeField, Range(0f, 0.95f)] private float mobileReleaseDeadzone = 0.14f;
     [SerializeField, Range(0f, 20f)] private float mobileDirectionHysteresis = 7.5f;
+
+    [Header("Audio")]
+    [SerializeField] private AudioSource footsteps;
+    [SerializeField] private AudioClip[] footstepClips;
+
+    private float lastWalkTime;
+    private int nextFootstep;
 
     private Rigidbody2D rb;
     private Vector2 inputMovement;
@@ -79,6 +90,51 @@ public class PlayerMovement : MonoBehaviour
         rb.linearVelocity = IsMovementBlocked()
             ? Vector2.zero
             : movementDirection * movementSpeed;
+    }
+
+    private void LateUpdate()
+    {
+        if (footsteps == null || footstepClips == null || footstepClips.Length == 0)
+            return;
+
+        AnimatorStateInfo state = animator.GetCurrentAnimatorStateInfo(0);
+        if (state.fullPathHash != WalkingState)
+        {
+            lastWalkTime = 0f;
+            return;
+        }
+
+        float walkTime = state.normalizedTime;
+        float previousTime = walkTime < lastWalkTime ? 0f : lastWalkTime;
+        lastWalkTime = walkTime;
+
+        if (IsMovementBlocked() || MinigameTransitionController.IsTransitionActive ||
+            Vector2.Dot(rb.linearVelocity, movementDirection) <= 0.1f)
+        {
+            return;
+        }
+
+        if (CrossedFootPlant(previousTime, walkTime, FirstFootPlant) ||
+            CrossedFootPlant(previousTime, walkTime, SecondFootPlant))
+        {
+            AudioClip clip = footstepClips[nextFootstep];
+            if (clip != null)
+                footsteps.PlayOneShot(clip);
+
+            nextFootstep = (nextFootstep + 1) % footstepClips.Length;
+        }
+    }
+
+    private static bool CrossedFootPlant(float previousTime, float walkTime, float footPlant)
+    {
+        return Mathf.FloorToInt(walkTime - footPlant) > Mathf.FloorToInt(previousTime - footPlant);
+    }
+
+    private void OnDisable()
+    {
+        lastWalkTime = 0f;
+        if (footsteps != null)
+            footsteps.Stop();
     }
 
     private static bool IsMovementBlocked()

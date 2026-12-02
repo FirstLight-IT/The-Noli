@@ -168,6 +168,8 @@ public class ArtifactInfoSO : ScriptableObject
         : LocalizedContent.shortName;
     public string RoomID => roomID;
     public Sprite Image => image;
+    public bool HasFramedArtwork => artifactID == "artifact_ourlady" ||
+        artifactID?.StartsWith("artifact_painting_", StringComparison.Ordinal) == true;
     public string[] Description => LocalizedContent?.description ?? Array.Empty<string>();
     public string[] HintDialogueLines => ArtifactJson.ResolveHintDialogueLines(
         localizedDataJson,

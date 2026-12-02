@@ -9,6 +9,8 @@ public class NPC : MonoBehaviour, IInteractable
 {
     private static readonly Dictionary<string, NPC> NPCsById = new();
   
+    internal static event Action<NPC> Registered;
+
     public static event Action<NPCInfoSO> OnNPCInteracted;
     public static event Action<NPCInfoSO> OnNPCUnlocked;
     public static event Action<Conversation> OnMissionConversationInteracted;
@@ -30,6 +32,8 @@ public class NPC : MonoBehaviour, IInteractable
     [Tooltip("Camera framing point used while this NPC is speaking. Falls back to the NPC root when unassigned.")]
     [SerializeField] private Transform dialogueCameraFocus;
 
+    private readonly HashSet<MeetCharactersMissionStep> meetCharacterSteps = new();
+    private NPCExclamationMarkers exclamationMarkers;
     private Conversation activeMissionConversation;
     private string registeredNpcID;
     private bool interactionEnabled = true;
@@ -53,7 +57,9 @@ public class NPC : MonoBehaviour, IInteractable
             interactionIcon.SetActive(false);
 
         if (missionIcon != null)
-            missionIcon.SetActive(false);
+            exclamationMarkers = missionIcon.GetComponent<NPCExclamationMarkers>();
+
+        RefreshMissionMarker();
     }
 
     void OnEnable()
@@ -79,6 +85,7 @@ public class NPC : MonoBehaviour, IInteractable
         registeredNpcID = NpcID;
         NPCsById[registeredNpcID] = this;
         beenInteracted = JournalUnlockRegistry.IsUnlocked("characters", NpcID);
+        Registered?.Invoke(this);
     }
 
     void OnDisable()
@@ -101,9 +108,7 @@ public class NPC : MonoBehaviour, IInteractable
     public void AssignMissionConversation(Conversation conversation)
     {
         activeMissionConversation = conversation;
-
-        if (missionIcon != null)
-            missionIcon.SetActive(true);
+        RefreshMissionMarker();
     }
 
     public void ClearMissionConversation(Conversation expectedConversation = null)
@@ -112,14 +117,38 @@ public class NPC : MonoBehaviour, IInteractable
             return;
 
         activeMissionConversation = null;
+        RefreshMissionMarker();
+    }
 
-        if (missionIcon != null)
-            missionIcon.SetActive(false);
+    internal void SetMeetCharacterTarget(MeetCharactersMissionStep step, bool visible)
+    {
+        bool changed = visible ? meetCharacterSteps.Add(step) : meetCharacterSteps.Remove(step);
+        if (changed)
+            RefreshMissionMarker();
+    }
+
+    private void RefreshMissionMarker()
+    {
+        if (exclamationMarkers == null)
+        {
+            if (missionIcon != null)
+                missionIcon.SetActive(activeMissionConversation != null);
+            return;
+        }
+
+        NPCExclamationMarkers.Marker marker = NPCExclamationMarkers.Marker.None;
+        if (interactionEnabled && activeMissionConversation != null)
+            marker = NPCExclamationMarkers.Marker.Mission;
+        else if (interactionEnabled && meetCharacterSteps.Count > 0)
+            marker = NPCExclamationMarkers.Marker.MeetCharacter;
+
+        exclamationMarkers.Show(marker);
     }
 
     public void SetInteractionEnabled(bool enabled)
     {
         interactionEnabled = enabled;
+        RefreshMissionMarker();
 
         if (interactionEnabled)
             return;

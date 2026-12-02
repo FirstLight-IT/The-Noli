@@ -10,6 +10,7 @@ public class NarrationController : MonoBehaviour
     [Header("Narration UI")]
     [SerializeField] private GameObject narrationPanel;
     [SerializeField] private TMP_Text narrationText;
+    [SerializeField] private TMP_Text headingText;
     [SerializeField] private GameObject closeButton;
 
     [Header("Opening Sequence")]
@@ -20,7 +21,9 @@ public class NarrationController : MonoBehaviour
     [Header("Text")]
     [SerializeField, Min(0f)] private float secondsPerCharacter = 0.025f;
 
-    private NarrationSequenceSO activeSequence;
+    private string[] activePassages;
+    private string defaultHeading;
+    private string missionAfterNarration;
     private Coroutine typingRoutine;
     private int passageIndex;
     private bool isTyping;
@@ -35,6 +38,9 @@ public class NarrationController : MonoBehaviour
         }
 
         Instance = this;
+
+        if (headingText != null)
+            defaultHeading = headingText.text;
 
         if (narrationPanel != null)
             narrationPanel.SetActive(false);
@@ -62,9 +68,19 @@ public class NarrationController : MonoBehaviour
             Instance = null;
     }
 
-    public bool Play(NarrationSequenceSO sequence)
+    public bool Play(NarrationSequenceSO sequence) =>
+        Play(sequence, missionToStartAfterOpening);
+
+    public bool Play(NarrationSequenceSO sequence, string missionIdToStartAfter) =>
+        PlayPassages(sequence != null ? sequence.Passages : null, missionIdToStartAfter);
+
+    public bool PlayReflection(string heading, string reflection) =>
+        PlayPassages(new[] { reflection }, null, heading, revealImmediately: true);
+
+    private bool PlayPassages(
+        string[] passages, string missionId, string heading = null, bool revealImmediately = false)
     {
-        if (IsNarrationActive || !HasPassages(sequence))
+        if (IsNarrationActive || !HasPassages(passages))
             return false;
 
         if (narrationPanel == null || narrationText == null)
@@ -73,21 +89,14 @@ public class NarrationController : MonoBehaviour
             return false;
         }
 
-        activeSequence = sequence;
+        activePassages = passages;
+        missionAfterNarration = missionId;
         passageIndex = 0;
         IsNarrationActive = true;
+        if (headingText != null)
+            headingText.SetText(heading ?? defaultHeading);
         narrationPanel.SetActive(true);
-        SetCloseButtonVisible(false);
-        ShowCurrentPassage();
-        return true;
-    }
-
-    public bool Play(NarrationSequenceSO sequence, string missionIdToStartAfter)
-    {
-        if (!Play(sequence))
-            return false;
-
-        missionToStartAfterOpening = missionIdToStartAfter;
+        ShowCurrentPassage(revealImmediately);
         return true;
     }
 
@@ -103,7 +112,7 @@ public class NarrationController : MonoBehaviour
         }
 
         passageIndex++;
-        if (passageIndex >= activeSequence.Passages.Length)
+        if (passageIndex >= activePassages.Length)
             EndNarration();
         else
             ShowCurrentPassage();
@@ -117,14 +126,20 @@ public class NarrationController : MonoBehaviour
             EndNarration();
     }
 
-    private void ShowCurrentPassage()
+    private void ShowCurrentPassage(bool revealImmediately = false)
     {
         if (typingRoutine != null)
             StopCoroutine(typingRoutine);
 
         SetCloseButtonVisible(false);
-        string passage = activeSequence.Passages[passageIndex];
+        string passage = activePassages[passageIndex];
         narrationText.SetText(passage);
+        if (revealImmediately)
+        {
+            FinishTypingImmediately();
+            return;
+        }
+
         narrationText.maxVisibleCharacters = 0;
         typingRoutine = StartCoroutine(RevealPassage(passage.Length));
     }
@@ -165,26 +180,24 @@ public class NarrationController : MonoBehaviour
     private void EndNarration()
     {
         FinishTypingImmediately();
-        activeSequence = null;
+        activePassages = null;
         IsNarrationActive = false;
         narrationText.SetText(string.Empty);
         SetCloseButtonVisible(false);
         narrationPanel.SetActive(false);
 
-        if (!string.IsNullOrWhiteSpace(missionToStartAfterOpening) && MissionController.Instance != null)
-        {
-            string missionId = missionToStartAfterOpening;
-            missionToStartAfterOpening = string.Empty;
+        string missionId = missionAfterNarration;
+        missionAfterNarration = null;
+        if (!string.IsNullOrWhiteSpace(missionId) && MissionController.Instance != null)
             MissionController.Instance.StartMission(missionId);
-        }
     }
 
-    private static bool HasPassages(NarrationSequenceSO sequence)
+    private static bool HasPassages(string[] passages)
     {
-        if (sequence == null || sequence.Passages == null || sequence.Passages.Length == 0)
+        if (passages == null || passages.Length == 0)
             return false;
 
-        foreach (string passage in sequence.Passages)
+        foreach (string passage in passages)
         {
             if (string.IsNullOrWhiteSpace(passage))
                 return false;
@@ -196,8 +209,7 @@ public class NarrationController : MonoBehaviour
     private void ShowCloseButtonIfFinalPassage()
     {
         bool isFinalPassage = IsNarrationActive &&
-                              activeSequence != null &&
-                              passageIndex == activeSequence.Passages.Length - 1;
+                              passageIndex == activePassages.Length - 1;
         SetCloseButtonVisible(isFinalPassage);
     }
 

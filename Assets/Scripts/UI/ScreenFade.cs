@@ -22,6 +22,9 @@ public class ScreenFade : MonoBehaviour
     [SerializeField, Min(0f)] private float sceneEntryFadeDuration = 1.5f;
 
     private CanvasGroup canvasGroup;
+    private bool fadeAudioWithScreen;
+
+    public float SceneAudioGain => fadeAudioWithScreen ? 1f - canvasGroup.alpha : 1f;
 
     private void Awake()
     {
@@ -72,7 +75,7 @@ public class ScreenFade : MonoBehaviour
         }
     }
 
-    public bool BeginTransition(Action actionAtFullFade)
+    public bool BeginTransition(Action actionAtFullFade, bool fadeAudio = false)
     {
         if (IsTransitioning || !isActiveAndEnabled)
         {
@@ -80,17 +83,22 @@ public class ScreenFade : MonoBehaviour
         }
 
         transform.SetAsLastSibling();
+        fadeAudioWithScreen = fadeAudio;
         StartCoroutine(FadeOutAndIn(actionAtFullFade));
         return true;
     }
 
-    public bool BeginFadeOut(Action actionAtFullFade)
+    public bool BeginFadeOut(Action actionAtFullFade, bool fadeAudio = false)
+        => BeginFadeOut(actionAtFullFade, fadeOutDuration, fadeAudio);
+
+    public bool BeginFadeOut(Action actionAtFullFade, float duration, bool fadeAudio = false)
     {
         if (IsTransitioning || !isActiveAndEnabled)
             return false;
 
         transform.SetAsLastSibling();
-        StartCoroutine(FadeOutAndHold(actionAtFullFade));
+        fadeAudioWithScreen = fadeAudio;
+        StartCoroutine(FadeOutAndHold(actionAtFullFade, duration));
         return true;
     }
 
@@ -104,12 +112,12 @@ public class ScreenFade : MonoBehaviour
         return true;
     }
 
-    private IEnumerator FadeOutAndHold(Action actionAtFullFade)
+    private IEnumerator FadeOutAndHold(Action actionAtFullFade, float duration)
     {
         IsTransitioning = true;
         canvasGroup.blocksRaycasts = true;
 
-        yield return FadeTo(1f, fadeOutDuration);
+        yield return FadeTo(1f, duration);
 
         canvasGroup.alpha = 1f;
         Canvas.ForceUpdateCanvases();
@@ -129,6 +137,7 @@ public class ScreenFade : MonoBehaviour
         yield return FadeTo(0f, fadeInDuration);
 
         canvasGroup.alpha = 0f;
+        fadeAudioWithScreen = false;
         canvasGroup.blocksRaycasts = false;
         IsTransitioning = false;
         actionAfterFade?.Invoke();
@@ -151,6 +160,7 @@ public class ScreenFade : MonoBehaviour
         yield return FadeTo(0f, fadeInDuration);
 
         canvasGroup.alpha = 0f;
+        fadeAudioWithScreen = false;
         canvasGroup.blocksRaycasts = false;
         IsTransitioning = false;
     }

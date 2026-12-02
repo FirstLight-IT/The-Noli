@@ -10,6 +10,7 @@ public sealed class ChapterController : MonoBehaviour
     public static ChapterController Instance { get; private set; }
     public static bool IsChapterOpening { get; private set; }
 
+    private const float DirectQuizFadeDuration = 0.65f;
     private static string requestedChapterId;
 
     [Header("Chapter Selection")]
@@ -87,7 +88,7 @@ public sealed class ChapterController : MonoBehaviour
         resumeFromAutosave = SaveGameManager.IsAutosaveRestorePending;
         ConfigureChapterContent();
         ConfigurePlayer();
-        UnlockActiveChapterGlossary();
+        UnlockAvailableChapterGlossaries();
     }
 
     private IEnumerator Start()
@@ -179,6 +180,20 @@ public sealed class ChapterController : MonoBehaviour
         BeginQuizTransition();
     }
 
+    public bool TryFadeDirectlyToQuiz(string missionId)
+    {
+        if (activeChapter == null ||
+            !activeChapter.FadeDirectlyToQuiz ||
+            activeChapter.CompletionQuizJson == null ||
+            !string.Equals(missionId, activeChapter.FinalMissionId, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        BeginQuizTransition();
+        return true;
+    }
+
     private void TryResumePendingQuiz()
     {
         if (activeChapter == null ||
@@ -208,6 +223,39 @@ public sealed class ChapterController : MonoBehaviour
         if (quizTransitionStarted || activeChapter?.CompletionQuizJson == null)
             return;
 
+        quizTransitionStarted = true;
+        StartCoroutine(ShowReflectionThenQuiz());
+    }
+
+    private IEnumerator ShowReflectionThenQuiz()
+    {
+        ChapterLanguageContent reflection = activeChapter.LocalizedReflection;
+        if (reflection != null)
+        {
+            // The direct completion path can begin while the final dialogue is still closing.
+            while (ScreenFade.IsTransitioning || MissionController.IsAnyDialogueActive())
+                yield return null;
+
+            NarrationController narrator = narrationController != null
+                ? narrationController
+                : NarrationController.Instance;
+            if (narrator != null && narrator.PlayReflection(reflection.reflectionHeading, reflection.reflection))
+            {
+                while (narrator != null && narrator.IsNarrationActive)
+                    yield return null;
+            }
+        }
+
+        if (activeChapter.FadeDirectlyToQuiz)
+            yield return FadeToCompletionCardAndQuiz();
+        else if (TryPrepareQuiz())
+            yield return TransitionToQuizWhenReady();
+        else
+            quizTransitionStarted = false;
+    }
+
+    private bool TryPrepareQuiz()
+    {
         if (!ChapterQuizJsonLoader.TryLoad(
                 activeChapter.CompletionQuizJson,
                 out ChapterQuizDefinition quiz,
@@ -215,11 +263,40 @@ public sealed class ChapterController : MonoBehaviour
             !SaveGameManager.BeginChapterQuiz(quiz, out error))
         {
             Debug.LogError($"The chapter quiz could not begin: {error}", this);
-            return;
+            return false;
         }
 
-        quizTransitionStarted = true;
-        StartCoroutine(TransitionToQuizWhenReady());
+        return true;
+    }
+
+    private IEnumerator FadeToCompletionCardAndQuiz()
+    {
+        while (ScreenFade.IsTransitioning)
+            yield return null;
+
+        ScreenFade fade = ScreenFade.Instance;
+        bool screenIsBlack = false;
+        bool fadeStarted = fade != null &&
+                           fade.BeginFadeOut(() => screenIsBlack = true, DirectQuizFadeDuration, fadeAudio: true);
+
+        while (fadeStarted && !screenIsBlack)
+            yield return null;
+
+        // The card appears above the black overlay, which still covers the mansion.
+        if (titleCard != null)
+            yield return titleCard.DisplayChapterCompletion(activeChapter, fadeOutAfterDisplay: fadeStarted);
+
+        if (TryPrepareQuiz())
+        {
+            LoadQuizScene();
+            yield break;
+        }
+
+        quizTransitionStarted = false;
+        if (titleCard != null)
+            titleCard.HideImmediately();
+        if (fadeStarted)
+            fade.BeginFadeIn();
     }
 
     private IEnumerator TransitionToQuizWhenReady()
@@ -233,13 +310,13 @@ public sealed class ChapterController : MonoBehaviour
         while (ScreenFade.IsTransitioning)
             yield return null;
 
-        void LoadQuiz()
-        {
-            SceneManager.LoadScene(activeChapter.QuizSceneName);
-        }
+        if (ScreenFade.Instance == null || !ScreenFade.Instance.BeginTransition(LoadQuizScene, fadeAudio: true))
+            LoadQuizScene();
+    }
 
-        if (ScreenFade.Instance == null || !ScreenFade.Instance.BeginTransition(LoadQuiz))
-            LoadQuiz();
+    private void LoadQuizScene()
+    {
+        SceneManager.LoadScene(activeChapter.QuizSceneName);
     }
 
     private void OnDestroy()
@@ -404,11 +481,16 @@ public sealed class ChapterController : MonoBehaviour
         return matchingSpawn;
     }
 
-    private void UnlockActiveChapterGlossary()
+    private void UnlockAvailableChapterGlossaries()
     {
-        if (activeChapter?.Glossary == null)
-            return;
-
-        JournalUnlockRegistry.Unlock(GlossaryJournalController.CollectionID, activeChapter.ChapterId);
+        GameSaveData saveData = SaveGameManager.CurrentData;
+        foreach (ChapterDataSO chapter in ConfiguredChapters)
+        {
+            if (chapter.Glossary != null &&
+                (chapter == activeChapter || saveData?.FindChapter(chapter.ChapterId)?.completedEver == true))
+            {
+                JournalUnlockRegistry.Unlock(GlossaryJournalController.CollectionID, chapter.ChapterId);
+            }
+        }
     }
 }

@@ -44,7 +44,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1ca10040dbed44ceab50e357335c1368, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnterRoomMissionStep
-  showAsPlayerObjective: 1
+  showAsPlayerObjective: 0
   localizedObjectiveJson: {fileID: 4900000, guid: 50a3ec033db94cd6897ba600446c7d2e, type: 3}
   objectiveId: welcome_home_step_1
   objectiveDescription: Enter the Mansion

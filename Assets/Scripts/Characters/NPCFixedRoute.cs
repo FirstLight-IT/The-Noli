@@ -62,7 +62,7 @@ public class NPCFixedRoute : MonoBehaviour
 
     private void Start()
     {
-        if (followRouteOnStart)
+        if (followRouteOnStart && !isFollowingRoute)
             BeginRoute();
     }
 
@@ -93,7 +93,7 @@ public class NPCFixedRoute : MonoBehaviour
         // only necessary when this component has multiple routes to choose from.
         if (routes != null && routes.Length == 1 && routes[0] != null)
         {
-            TryBeginRoute(routes[0]);
+            TryBeginRoute(routes[0].RoutePoints, true, routes[0]);
             return;
         }
 
@@ -109,6 +109,57 @@ public class NPCFixedRoute : MonoBehaviour
                route.RoutePoints.Length > 0;
     }
 
+    public bool IsFollowingNamedRoute(string routeId)
+    {
+        return isFollowingRoute && activeRoute != null &&
+               string.Equals(activeRoute.RouteId, routeId, StringComparison.Ordinal);
+    }
+
+    public NPCFixedRouteSaveData CaptureProgress()
+    {
+        if (!isFollowingRoute || activeRoute == null ||
+            string.IsNullOrWhiteSpace(activeRoute.RouteId) ||
+            interactionNpc == null || string.IsNullOrWhiteSpace(interactionNpc.NpcID))
+        {
+            return null;
+        }
+
+        NPCFixedRouteSaveData progress = new()
+        {
+            npcId = interactionNpc.NpcID,
+            routeId = activeRoute.RouteId,
+            nextPointIndex = currentPointIndex,
+            interactionLocked = hasInteractionLock
+        };
+
+        progress.position.Set(GetComponent<Rigidbody2D>().position);
+        return progress;
+    }
+
+    public bool TryRestoreProgress(NPCFixedRouteSaveData progress)
+    {
+        if (progress?.position == null ||
+            !TryGetRoute(progress.routeId, out RouteDefinition route) ||
+            route.RoutePoints == null ||
+            progress.nextPointIndex < 0 ||
+            progress.nextPointIndex >= route.RoutePoints.Length ||
+            route.RoutePoints[progress.nextPointIndex] == null)
+        {
+            return false;
+        }
+
+        mover.Stop();
+        SetPosition(progress.position.ToVector2());
+
+        if (!TryBeginRoute(route.RoutePoints, true, route, progress.nextPointIndex))
+            return false;
+
+        if (progress.interactionLocked)
+            TryDisableInteractionUntilRouteCompletes();
+
+        return true;
+    }
+
     public bool TryApplyCompletedRoute(string routeId)
     {
         if (!TryGetRoute(routeId, out RouteDefinition route) ||
@@ -122,20 +173,22 @@ public class NPCFixedRoute : MonoBehaviour
 
         CancelRoute();
 
-        Vector2 destinationPosition = destination.position;
-        Rigidbody2D body = GetComponent<Rigidbody2D>();
+        // A route ending at a door finishes on the other side of that door.
+        if (destination.TryGetComponent(out NPCDoorRoutePoint doorPoint) &&
+            doorPoint.Door != null && doorPoint.Door.NPCLandingPoint != null)
+        {
+            destination = doorPoint.Door.NPCLandingPoint;
+        }
 
-        if (body != null)
-            body.position = destinationPosition;
-        else
-            transform.position = new Vector3(
-                destinationPosition.x,
-                destinationPosition.y,
-                transform.position.z);
-
-        Physics2D.SyncTransforms();
+        SetPosition(destination.position);
         ApplyArrivalFacing(route);
         return true;
+    }
+
+    private void SetPosition(Vector2 position)
+    {
+        GetComponent<Rigidbody2D>().position = position;
+        Physics2D.SyncTransforms();
     }
 
     public bool TryBeginRoute(string routeId)
@@ -146,7 +199,7 @@ public class NPCFixedRoute : MonoBehaviour
             return false;
         }
 
-        return TryBeginRoute(route);
+        return TryBeginRoute(route.RoutePoints, true, route);
     }
 
     public bool TryDisableInteractionUntilRouteCompletes()
@@ -168,6 +221,15 @@ public class NPCFixedRoute : MonoBehaviour
 
     public bool TryBeginRoute(Transform[] requestedRoutePoints, bool allowPatrolResume)
     {
+        return TryBeginRoute(requestedRoutePoints, allowPatrolResume, null);
+    }
+
+    private bool TryBeginRoute(
+        Transform[] requestedRoutePoints,
+        bool allowPatrolResume,
+        RouteDefinition route,
+        int pointIndex = 0)
+    {
         if (requestedRoutePoints == null || requestedRoutePoints.Length == 0)
         {
             Debug.LogWarning($"{gameObject.name} has no fixed NPC route points.", this);
@@ -188,20 +250,11 @@ public class NPCFixedRoute : MonoBehaviour
             waitRoutine = null;
         }
 
-        currentPointIndex = 0;
-        activeRoute = null;
+        currentPointIndex = pointIndex;
+        activeRoute = route;
         activeRoutePoints = requestedRoutePoints;
         isFollowingRoute = true;
         MoveToCurrentPoint();
-        return true;
-    }
-
-    private bool TryBeginRoute(RouteDefinition route)
-    {
-        if (!TryBeginRoute(route.RoutePoints, true))
-            return false;
-
-        activeRoute = route;
         return true;
     }
 

@@ -13,6 +13,12 @@ public sealed class TeacherClassroomDashboardController : MonoBehaviour
         new(0.953f, 0.420f, 0.404f, 1f);
     private static readonly Color PendingStudentColor =
         new(0.92f, 0.92f, 0.92f, 1f);
+    private static readonly Color ActiveStudentColor =
+        new(0.73f, 0.87f, 0.77f, 1f);
+    private static readonly Color SelectedStudentTabColor =
+        new(0.96f, 0.81f, 0.53f, 1f);
+    private static readonly Color IdleStudentTabColor =
+        new(0.985f, 0.985f, 0.985f, 1f);
     private static readonly string[] DashboardChapterIds =
     {
         "chapter_1",
@@ -25,6 +31,8 @@ public sealed class TeacherClassroomDashboardController : MonoBehaviour
     [SerializeField] private TMP_Text titleText;
     [SerializeField] private TMP_Text classroomSummaryText;
     [SerializeField] private TMP_Text studentSummaryText;
+    [SerializeField] private Button studentUploadsTab;
+    [SerializeField] private Button activeStatusTab;
     [SerializeField] private Transform studentCardsRoot;
     [SerializeField] private TMP_Text studentPageText;
     [SerializeField] private Button previousStudentsButton;
@@ -42,7 +50,9 @@ public sealed class TeacherClassroomDashboardController : MonoBehaviour
     [SerializeField] private Button backButton;
 
     private ClassroomDashboardResponse dashboardData;
+    private IReadOnlyList<ClassroomMemberSummary> studentRoster;
     private int studentPage;
+    private bool showActiveStatus;
     private bool isBusy;
     private ClassroomChapterAnalyticsAggregate selectedAnalyticsChapter;
 
@@ -52,6 +62,8 @@ public sealed class TeacherClassroomDashboardController : MonoBehaviour
         backButton?.onClick.AddListener(ReturnToMainMenu);
         previousStudentsButton?.onClick.AddListener(ShowPreviousStudents);
         nextStudentsButton?.onClick.AddListener(ShowNextStudents);
+        studentUploadsTab?.onClick.AddListener(ShowStudentUploads);
+        activeStatusTab?.onClick.AddListener(ShowActiveStatus);
         chapterDropdown?.onValueChanged.AddListener(RenderChapter);
         ConfigureArtifactDiscoveryDetails();
         dashboardRoot?.SetActive(true);
@@ -82,6 +94,8 @@ public sealed class TeacherClassroomDashboardController : MonoBehaviour
         backButton?.onClick.RemoveListener(ReturnToMainMenu);
         previousStudentsButton?.onClick.RemoveListener(ShowPreviousStudents);
         nextStudentsButton?.onClick.RemoveListener(ShowNextStudents);
+        studentUploadsTab?.onClick.RemoveListener(ShowStudentUploads);
+        activeStatusTab?.onClick.RemoveListener(ShowActiveStatus);
         chapterDropdown?.onValueChanged.RemoveListener(RenderChapter);
         artifactDetailsButton?.onClick.RemoveListener(OpenArtifactDiscoveryDetails);
     }
@@ -98,13 +112,16 @@ public sealed class TeacherClassroomDashboardController : MonoBehaviour
         SetInteractable(false);
         RenderStudentSummary("Loading classroom dashboard...");
 
-        ClassroomDashboardResponse response = await ClassroomService.GetDashboardAsync(
-            TeacherClassroomDashboardLaunchContext.RoomId);
+        string roomId = TeacherClassroomDashboardLaunchContext.RoomId;
+        Task<IReadOnlyList<ClassroomMemberSummary>> rosterTask = LoadRosterAsync(roomId);
+        ClassroomDashboardResponse response = await ClassroomService.GetDashboardAsync(roomId);
+        studentRoster = await rosterTask;
 
         isBusy = false;
         SetInteractable(true);
         if (response == null || !response.success)
         {
+            RenderStudentCards();
             string error = response?.error;
             RenderStudentSummary(string.IsNullOrWhiteSpace(error) || error.Length > 110
                 ? "The classroom dashboard could not be loaded. Try Refresh."
@@ -117,10 +134,20 @@ public sealed class TeacherClassroomDashboardController : MonoBehaviour
         foreach (ClassroomChapterAnalyticsAggregate chapter in response.chapters)
             chapter.artifacts ??= new List<ArtifactDiscoveryAggregate>();
         dashboardData = response;
-        int pageCount = Mathf.Max(1, Mathf.CeilToInt(
-            response.members.Count / (float)StudentsPerPage));
-        studentPage = Mathf.Clamp(studentPage, 0, pageCount - 1);
         RenderDashboard();
+    }
+
+    private static async Task<IReadOnlyList<ClassroomMemberSummary>> LoadRosterAsync(string roomId)
+    {
+        try
+        {
+            return await ClassroomService.GetClassroomMembersAsync(roomId);
+        }
+        catch (System.Exception exception)
+        {
+            Debug.LogWarning($"The student roster could not be loaded. {exception.Message}");
+            return null;
+        }
     }
 
     private void ReturnToMainMenu()
@@ -170,31 +197,46 @@ public sealed class TeacherClassroomDashboardController : MonoBehaviour
         if (studentCardsRoot == null)
             return;
 
-        List<ClassroomDashboardMember> members =
-            dashboardData?.members ?? new List<ClassroomDashboardMember>();
+        int memberCount = GetVisibleStudentCount();
+        int pageCount = Mathf.Max(1, Mathf.CeilToInt(memberCount / (float)StudentsPerPage));
+        studentPage = Mathf.Clamp(studentPage, 0, pageCount - 1);
         int firstMemberIndex = studentPage * StudentsPerPage;
         for (int index = 0; index < studentCardsRoot.childCount; index++)
         {
             GameObject card = studentCardsRoot.GetChild(index).gameObject;
             int memberIndex = firstMemberIndex + index;
-            bool visible = index < StudentsPerPage && memberIndex < members.Count;
+            bool visible = index < StudentsPerPage && memberIndex < memberCount;
             card.SetActive(visible);
             if (!visible)
                 continue;
 
-            ClassroomDashboardMember member = members[memberIndex];
-            bool uploadedSelectedChapter = HasUploadedSelectedChapter(member);
+            string studentName;
+            string status;
+            Color cardColor;
+            if (showActiveStatus)
+            {
+                ClassroomMemberSummary member = studentRoster[memberIndex];
+                studentName = member.inGameName;
+                status = string.IsNullOrWhiteSpace(member.status) ? "Unknown" : member.status;
+                cardColor = string.Equals(status, "Active", System.StringComparison.OrdinalIgnoreCase)
+                    ? ActiveStudentColor
+                    : PendingStudentColor;
+            }
+            else
+            {
+                ClassroomDashboardMember member = dashboardData.members[memberIndex];
+                bool uploadedSelectedChapter = HasUploadedSelectedChapter(member);
+                studentName = member.inGameName;
+                status = uploadedSelectedChapter ? "Analytics uploaded" : "Not uploaded";
+                cardColor = uploadedSelectedChapter ? UploadedStudentColor : PendingStudentColor;
+            }
+
             TMP_Text label = card.GetComponentInChildren<TMP_Text>(true);
-            label?.SetText($"{member.inGameName}\n" +
-                (uploadedSelectedChapter ? "Analytics uploaded" : "Not uploaded"));
+            label?.SetText($"{studentName}\n{status}");
 
             Image background = card.GetComponent<Image>();
             if (background != null)
-            {
-                background.color = uploadedSelectedChapter
-                    ? UploadedStudentColor
-                    : PendingStudentColor;
-            }
+                background.color = cardColor;
 
             Button button = card.GetComponent<Button>();
             if (button != null)
@@ -204,13 +246,39 @@ public sealed class TeacherClassroomDashboardController : MonoBehaviour
             }
         }
 
-        int pageCount = Mathf.Max(1, Mathf.CeilToInt(
-            members.Count / (float)StudentsPerPage));
-        SetText(studentPageText, $"Page {studentPage + 1} of {pageCount}");
+        string pageLabel = $"Page {studentPage + 1} of {pageCount}";
+        if (showActiveStatus && memberCount == 0)
+            pageLabel = studentRoster == null ? "Roster unavailable" : "No students";
+        SetText(studentPageText, pageLabel);
         if (previousStudentsButton != null)
             previousStudentsButton.interactable = !isBusy && studentPage > 0;
         if (nextStudentsButton != null)
             nextStudentsButton.interactable = !isBusy && studentPage + 1 < pageCount;
+    }
+
+    private int GetVisibleStudentCount()
+    {
+        return showActiveStatus
+            ? studentRoster?.Count ?? 0
+            : dashboardData?.members?.Count ?? 0;
+    }
+
+    private void ShowStudentUploads() => SetStudentView(false);
+
+    private void ShowActiveStatus() => SetStudentView(true);
+
+    private void SetStudentView(bool activeStatus)
+    {
+        if (isBusy || showActiveStatus == activeStatus)
+            return;
+
+        showActiveStatus = activeStatus;
+        studentPage = 0;
+        if (studentUploadsTab != null && studentUploadsTab.targetGraphic != null)
+            studentUploadsTab.targetGraphic.color = activeStatus ? IdleStudentTabColor : SelectedStudentTabColor;
+        if (activeStatusTab != null && activeStatusTab.targetGraphic != null)
+            activeStatusTab.targetGraphic.color = activeStatus ? SelectedStudentTabColor : IdleStudentTabColor;
+        RenderStudentCards();
     }
 
     private void ShowPreviousStudents()
@@ -224,7 +292,7 @@ public sealed class TeacherClassroomDashboardController : MonoBehaviour
 
     private void ShowNextStudents()
     {
-        int memberCount = dashboardData?.members?.Count ?? 0;
+        int memberCount = GetVisibleStudentCount();
         int pageCount = Mathf.Max(1, Mathf.CeilToInt(
             memberCount / (float)StudentsPerPage));
         if (isBusy || studentPage + 1 >= pageCount)
@@ -349,6 +417,10 @@ public sealed class TeacherClassroomDashboardController : MonoBehaviour
             backButton.interactable = interactable;
         if (chapterDropdown != null)
             chapterDropdown.interactable = interactable;
+        if (studentUploadsTab != null)
+            studentUploadsTab.interactable = interactable;
+        if (activeStatusTab != null)
+            activeStatusTab.interactable = interactable;
         if (previousStudentsButton != null)
             previousStudentsButton.interactable = interactable;
         if (nextStudentsButton != null)

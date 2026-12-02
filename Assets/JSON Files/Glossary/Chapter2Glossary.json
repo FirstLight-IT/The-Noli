@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 1,
+  "defaultLanguageCode": "en",
+  "entries": [
+    {
+      "entryId": "padre",
+      "languages": [
+        {
+          "languageCode": "en",
+          "term": "Padre",
+          "category": "Religion",
+          "meaning": "Literally “father” in Spanish. It was used as a respectful form of address for a priest."
+        },
+        {
+          "languageCode": "fil",
+          "term": "Among",
+          "category": "Relihiyon",
+          "meaning": "Katawagan na ginagamit noon sa pagtawag sa pari, gaya ng pagbati ni Kapitan Tiago sa mga pari."
+        }
+      ]
+    },
+    {
+      "entryId": "don",
+      "languages": [
+        {
+          "languageCode": "en",
+          "term": "Don",
+          "category": "Titles",
+          "meaning": "A Spanish title of respect placed before a man’s given name, as in Don Rafael."
+        },
+        {
+          "languageCode": "fil",
+          "term": "Don",
+          "category": "Mga Titulo",
+          "meaning": "Magalang na titulong Espanyol na inilalagay bago ang unang pangalan ng lalaki, gaya ng Don Rafael."
+        }
+      ]
+    },
+    {
+      "entryId": "senor",
+      "languages": [
+        {
+          "languageCode": "en",
+          "term": "Señor",
+          "category": "Titles",
+          "meaning": "A polite Spanish form of address, similar to “sir” or “Mr.”"
+        },
+        {
+          "languageCode": "fil",
+          "term": "Ginoo",
+          "category": "Mga Titulo",
+          "meaning": "Magalang na tawag sa lalaki, gaya ng pagbati ni Kapitan Tinong kay Ibarra."
+        }
+      ]
+    },
+    {
+      "entryId": "tailcoat",
+      "languages": [
+        {
+          "languageCode": "en",
+          "term": "Tailcoat",
+          "category": "Clothing",
+          "meaning": "A formal coat cut short in front, with two long tails at the back."
+        },
+        {
+          "languageCode": "fil",
+          "term": "Frac",
+          "category": "Kasuotan",
+          "meaning": "Pormal na amerikana na maikli sa harap at may dalawang mahabang laylayan sa likod."
+        }
+      ]
+    },
+    {
+      "entryId": "aide",
+      "languages": [
+        {
+          "languageCode": "en",
+          "term": "Aide",
+          "category": "Military",
+          "meaning": "In a military setting, an officer who assists a senior commander."
+        },
+        {
+          "languageCode": "fil",
+          "term": "Ayudante",
+          "category": "Militar",
+          "meaning": "Sa militar, isang opisyal na tumutulong sa nakatataas na kumandante."
+        }
+      ]
+    }
+  ]
+}
