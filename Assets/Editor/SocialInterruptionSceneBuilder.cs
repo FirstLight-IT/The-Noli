@@ -12,15 +12,22 @@ using UnityEngine.UI;
 public static class SocialInterruptionSceneBuilder
 {
     private const string ScenePath = "Assets/Scenes/Social Interruption Minigame.unity";
+    private const string ControlsPath = "Assets/Art/UI/Minigames/Minigame-Controls.png";
 
-    private const float Third = 1f / 3f;
-    private const int KeySpacing = 12;
+    private const int KeySpacing = 6;
     private const float VisualizerWidth = 2f / 9f;
     private const float ContentCenter = (VisualizerWidth + 1f) / 2f;
+    private static readonly Color Cream = new Color(0.98f, 0.92f, 0.81f);
+    private static readonly Color Ink = new Color(0.14f, 0.21f, 0.27f);
+    private static readonly Color LaneYellow = new Color32(252, 206, 138, 255);
 
     [MenuItem("Tools/The Noli/Minigames/Rebuild Social Interruption Minigame")]
     public static void BuildScene()
     {
+        Object[] controlsArt = AssetDatabase.LoadAllAssetsAtPath(ControlsPath);
+        Sprite Art(int slice) => System.Array.Find(controlsArt,
+            asset => asset is Sprite && asset.name == $"Minigame-Controls_{slice}") as Sprite;
+
         Scene previousScene = SceneManager.GetActiveScene();
         bool wasViewingMinigame = previousScene.IsValid() && previousScene.path == ScenePath;
         bool canRestorePreviousScene = previousScene.IsValid() && previousScene.isLoaded &&
@@ -43,6 +50,8 @@ public static class SocialInterruptionSceneBuilder
         MinigameBackground.Apply(background.GetComponent<Image>());
         SocialInterruptionCharacterVisual npcVisual = CreateCharacterVisual(canvas.transform, "Assets/Prefabs/UI/Damaso NPC.prefab");
         SocialInterruptionCharacterVisual playerVisual = CreateCharacterVisual(canvas.transform, "Assets/Prefabs/UI/Blond Man Player.prefab");
+        CreateArtwork(canvas.transform, "Parchment Controls Backing", Art(13),
+            new Vector2(-0.012f, -0.24f), new Vector2(1.065f, 0.41f));
 
         GameObject gameObject = new GameObject("Social Interruption Minigame");
         SceneManager.MoveGameObjectToScene(gameObject, scene);
@@ -50,92 +59,103 @@ public static class SocialInterruptionSceneBuilder
 
         TMP_Text title = CreateText(canvas.transform, "Title", "SOCIAL INTERRUPTION", 48, FontStyles.Bold,
             new Vector2(VisualizerWidth, 0.93f), new Vector2(1f, 0.93f), new Vector2(-48f, 65f));
-        title.color = new Color(0.96f, 0.81f, 0.38f);
+        title.color = Cream;
         TMP_Text instruction = CreateText(canvas.transform, "Instruction",
             "Press both keys together — arrows or WASD — inside the frame", 23, FontStyles.Normal,
             new Vector2(VisualizerWidth, 0.865f), new Vector2(1f, 0.865f), new Vector2(-48f, 45f));
-        TMP_Text chordCount = CreateText(canvas.transform, "Chord Count", "CHORD 1 / 5", 21, FontStyles.Bold,
-            new Vector2(ContentCenter, 0.81f), new Vector2(ContentCenter, 0.81f), new Vector2(400f, 40f));
+        instruction.color = Cream;
 
-        GameObject highway = CreatePanel(canvas.transform, "Note Highway", new Color(0.08f, 0.06f, 0.13f, 0.98f),
-            Vector2.zero, new Vector2(VisualizerWidth, 1f), Vector2.zero);
-        RectMask2D mask = highway.AddComponent<RectMask2D>();
-        mask.padding = new Vector4(8f, 8f, 8f, 8f);
-        Outline outline = highway.AddComponent<Outline>();
-        outline.effectColor = new Color(0.37f, 0.24f, 0.62f);
-        outline.effectDistance = new Vector2(5f, -5f);
-
+        RectTransform highwayBounds = CreateRect(canvas.transform, "Note Highway Bounds",
+            new Vector2(0.056f, 0.12f), new Vector2(0.198f, 0.95f), Vector2.zero);
+        highwayBounds.anchoredPosition = new Vector2(76f, 3f);
+        RectTransform highway = CreateRect(highwayBounds, "Note Highway", Vector2.zero, Vector2.one, Vector2.zero);
+        Sprite frameArt = Art(3);
+        AspectRatioFitter highwayFit = highway.gameObject.AddComponent<AspectRatioFitter>();
+        highwayFit.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+        highwayFit.aspectRatio = frameArt.rect.width / frameArt.rect.height;
+        // The frame covers the edges of both editable color fills.
+        GameObject laneFill = CreatePanel(highway, "Note Lane Fill", LaneYellow,
+            new Vector2(0.083f, 0.012f), new Vector2(0.905f, 0.698f), Vector2.zero);
+        laneFill.GetComponent<Image>().raycastTarget = false;
+        GameObject hitZone = CreatePanel(highway, "Hit Frame", LaneYellow,
+            new Vector2(0.083f, 0.705f), new Vector2(0.905f, 0.848f), Vector2.zero);
+        hitZone.GetComponent<Image>().raycastTarget = false;
+        CreateArtwork(highway, "Note Lane Frame", frameArt, Vector2.zero, Vector2.one);
         RectTransform noteContainer = CreateRect(highway.transform, "Moving Notes",
-            Vector2.zero, Vector2.one, Vector2.zero);
-        RectTransform hitFrame = CreatePanel(highway.transform, "Hit Frame", Color.clear,
-            new Vector2(0f, 0.72f), new Vector2(1f, 0.72f), new Vector2(-40f, 116f)).GetComponent<RectTransform>();
-        hitFrame.GetComponent<Image>().raycastTarget = false;
-        CreateFrameBorders(hitFrame, new Color(0.31f, 0.95f, 1f), 7f);
-        CreateText(hitFrame, "Hit Label", "HIT", 18, FontStyles.Bold,
-            new Vector2(0.16f, 0.82f), new Vector2(0.16f, 0.82f), new Vector2(70f, 30f)).color =
-            new Color(0.51f, 0.96f, 1f);
+            new Vector2(0.1f, 0.028f), new Vector2(0.888f, 0.843f), Vector2.zero);
+        noteContainer.gameObject.AddComponent<RectMask2D>();
+        TMP_Text chordCount = CreateText(highway, "Chord Count", "CHORD 1 / 5", 25, FontStyles.Bold,
+            new Vector2(0.1f, 0.921f), new Vector2(0.888f, 0.921f), new Vector2(0f, 36f));
+        chordCount.color = Ink;
+        FitLabel(chordCount, 25f);
 
         RectTransform chordTemplate = CreateRect(noteContainer, "Chord Template",
-            new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-52f, 92f));
-        HorizontalLayoutGroup chordLayout = chordTemplate.gameObject.AddComponent<HorizontalLayoutGroup>();
-        chordLayout.spacing = 24f;
-        chordLayout.childAlignment = TextAnchor.MiddleCenter;
-        chordLayout.childControlWidth = true;
-        chordLayout.childForceExpandWidth = false;
-        chordLayout.childControlHeight = false;
-        CreateChordKey(chordTemplate, "First Key", "←");
-        CreateChordKey(chordTemplate, "Second Key", "Q");
+            new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0f, 73f));
+        ConfigureLayout<HorizontalLayoutGroup>(chordTemplate.gameObject, 3f, expandHeight: true);
+        CreateChordKey(chordTemplate, "First Key", "←", Art(12));
+        CreateChordKey(chordTemplate, "Second Key", "Q", Art(12));
         chordTemplate.gameObject.SetActive(false);
 
         TMP_Text feedback = CreateText(canvas.transform, "Feedback", string.Empty, 26, FontStyles.Bold,
             new Vector2(ContentCenter, 0.74f), new Vector2(ContentCenter, 0.74f), new Vector2(500f, 45f));
 
         RectTransform controls = CreateRect(canvas.transform, "Playable Controls",
-            new Vector2(2f * Third, 0f), new Vector2(1f, Third), Vector2.zero);
+            new Vector2(0.752f, 0.03f), new Vector2(0.984f, 0.353f), Vector2.zero);
         GameObject keypad = new GameObject("Keypad", typeof(RectTransform), typeof(AspectRatioFitter));
         keypad.transform.SetParent(controls, false);
         SetRect(keypad.GetComponent<RectTransform>(), Vector2.zero, Vector2.one, Vector2.zero);
-        keypad.GetComponent<AspectRatioFitter>().aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+        AspectRatioFitter keypadFit = keypad.GetComponent<AspectRatioFitter>();
+        keypadFit.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+        keypadFit.aspectRatio = 1.26f;
+        ConfigureLayout<VerticalLayoutGroup>(keypad, KeySpacing, expandWidth: true);
 
-        ConfigureLayout<VerticalLayoutGroup>(keypad, KeySpacing, new RectOffset(12, 12, 8, 8), expandWidth: true);
-        AddLayoutSize(CreateLayoutObject(keypad.transform, "Top Space"), flexibleHeight: 0.5f);
-
-        Transform topRow = CreateKeyRow(keypad.transform, "Top Row", horizontalPadding: KeySpacing / 2);
+        Transform topRow = CreateKeyRow(keypad.transform, "Top Row");
         AddLayoutSize(CreateLayoutObject(topRow, "Left Space"), flexibleWidth: 1f);
-        CreateInputButton(topRow, "Up Button", "↑", game.PressUp);
+        CreateInputButton(topRow, "Up Button", Art(0), game.PressUp);
         AddLayoutSize(CreateLayoutObject(topRow, "Right Space"), flexibleWidth: 1f);
 
-        Transform middleRow = CreateKeyRow(keypad.transform, "Middle Row", horizontalPadding: KeySpacing / 2);
-        CreateInputButton(middleRow, "Left Button", "←", game.PressLeft);
-        CreateInputButton(middleRow, "Down Button", "↓", game.PressDown);
-        CreateInputButton(middleRow, "Right Button", "→", game.PressRight);
+        Transform middleRow = CreateKeyRow(keypad.transform, "Middle Row");
+        CreateInputButton(middleRow, "Left Button", Art(5), game.PressLeft);
+        CreateInputButton(middleRow, "Down Button", Art(6), game.PressDown);
+        CreateInputButton(middleRow, "Right Button", Art(7), game.PressRight);
 
-        Transform bottomRow = CreateKeyRow(keypad.transform, "Bottom Row", horizontalPadding: 0);
+        Transform bottomRow = CreateKeyRow(keypad.transform, "Bottom Row");
         AddLayoutSize(CreateLayoutObject(bottomRow, "Left Space"), flexibleWidth: 0.5f);
-        TMP_Text qButtonLabel = CreateInputButton(bottomRow, "Q Button", "Q", game.PressQ);
-        TMP_Text eButtonLabel = CreateInputButton(bottomRow, "E Button", "E", game.PressE);
+        TMP_Text qButtonLabel = CreateInputButton(bottomRow, "Q Button", Art(9), game.PressQ, "Q");
+        TMP_Text eButtonLabel = CreateInputButton(bottomRow, "E Button", Art(9), game.PressE, "E");
         AddLayoutSize(CreateLayoutObject(bottomRow, "Right Space"), flexibleWidth: 0.5f);
 
-        AddLayoutSize(CreateLayoutObject(keypad.transform, "Bottom Space"), flexibleHeight: 0.5f);
-
-        GameObject resultPanel = CreatePanel(canvas.transform, "Result Panel", new Color(0.04f, 0.03f, 0.08f, 0.98f),
-            new Vector2(ContentCenter, 0.5f), new Vector2(ContentCenter, 0.5f), new Vector2(660f, 330f));
-        TMP_Text resultText = CreateText(resultPanel.transform, "Result Text", "Interruption complete!", 38, FontStyles.Bold,
-            new Vector2(0.5f, 0.62f), new Vector2(0.5f, 0.62f), new Vector2(560f, 140f));
-        Button playAgain = CreateButton(resultPanel.transform, "Primary Action Button", "START",
-            new Vector2(0.5f, 0.25f), new Vector2(300f, 70f));
+        Color cardColor = new Color32(41, 42, 44, 255);
+        Color cardOrange = new Color32(251, 176, 64, 255);
+        GameObject resultPanel = CreatePanel(canvas.transform, "Result Panel", new Color(0f, 0f, 0f, 0.58f),
+            Vector2.zero, Vector2.one, Vector2.zero);
+        GameObject resultCard = CreatePanel(resultPanel.transform, "Result Card", cardColor,
+            new Vector2(0.30f, 0.5f), new Vector2(0.70f, 0.5f), new Vector2(0f, 360f));
+        TMP_Text resultTitle = CreateText(resultCard.transform, "Result Title", "SOCIAL INTERRUPTION", 42, FontStyles.Normal,
+            new Vector2(0f, 0.7972222f), new Vector2(1f, 0.7972222f), new Vector2(-56f, 54f));
+        resultTitle.font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/Fonts/MaragsaDisplay-GO6PD SDF.asset");
+        resultTitle.color = cardOrange;
+        FitLabel(resultTitle, 42f);
+        TMP_Text resultText = CreateText(resultCard.transform, "Result Body", "Press E or START to begin.", 24, FontStyles.Normal,
+            new Vector2(0f, 0.5083333f), new Vector2(1f, 0.5083333f), new Vector2(-56f, 126f));
+        FitLabel(resultText, 24f);
+        Button playAgain = CreateButton(resultCard.transform, "Primary Action Button", "START",
+            new Vector2(0.5f, 0.2111111f), new Vector2(270f, 60f));
+        playAgain.image.color = cardOrange;
+        playAgain.GetComponentInChildren<TMP_Text>().color = cardColor;
         resultPanel.SetActive(false);
 
         SerializedObject serializedGame = new SerializedObject(game);
         Set(serializedGame, "successClip", AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Minigames/Success2.mp3"));
         Set(serializedGame, "failClip", AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Minigames/Fail2.mp3"));
         Set(serializedGame, "noteContainer", noteContainer);
-        Set(serializedGame, "hitFrame", hitFrame);
+        Set(serializedGame, "hitFrame", hitZone.GetComponent<RectTransform>());
         Set(serializedGame, "chordTemplate", chordTemplate);
         Set(serializedGame, "chordCountText", chordCount);
         Set(serializedGame, "instructionText", instruction);
         Set(serializedGame, "feedbackText", feedback);
         Set(serializedGame, "resultPanel", resultPanel);
+        Set(serializedGame, "resultTitleText", resultTitle);
         Set(serializedGame, "resultText", resultText);
         Set(serializedGame, "playAgainButton", playAgain);
         Set(serializedGame, "qButtonLabel", qButtonLabel);
@@ -207,6 +227,17 @@ public static class SocialInterruptionSceneBuilder
         return panel;
     }
 
+    private static RectTransform CreateArtwork(Transform parent, string name, Sprite sprite, Vector2 anchorMin,
+        Vector2 anchorMax, Vector2 size = default, bool preserveAspect = false)
+    {
+        GameObject artwork = CreatePanel(parent, name, Color.white, anchorMin, anchorMax, size);
+        Image image = artwork.GetComponent<Image>();
+        image.sprite = sprite;
+        image.preserveAspect = preserveAspect;
+        image.raycastTarget = false;
+        return artwork.GetComponent<RectTransform>();
+    }
+
     private static TMP_Text CreateText(Transform parent, string name, string value, float size, FontStyles style,
         Vector2 anchorMin, Vector2 anchorMax, Vector2 dimensions)
     {
@@ -218,53 +249,44 @@ public static class SocialInterruptionSceneBuilder
         text.fontStyle = style;
         text.alignment = TextAlignmentOptions.Center;
         text.color = Color.white;
+        text.raycastTarget = false;
         SetRect(textObject.GetComponent<RectTransform>(), anchorMin, anchorMax, dimensions);
         return text;
     }
 
-    private static void CreateChordKey(Transform parent, string name, string label)
+    private static void CreateChordKey(Transform parent, string name, string label, Sprite sprite)
     {
-        GameObject key = CreatePanel(parent, name, new Color(0.31f, 0.20f, 0.48f),
-            Vector2.zero, Vector2.zero, new Vector2(132f, 92f));
-        key.AddComponent<LayoutElement>().preferredWidth = 132f;
-        CreateText(key.transform, "Label", label, 43, FontStyles.Bold, Vector2.zero, Vector2.one, Vector2.zero);
-    }
-
-    private static void CreateFrameBorders(RectTransform parent, Color color, float thickness)
-    {
-        CreateBorder(parent, "Top Border", color,
-            new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, thickness));
-        CreateBorder(parent, "Bottom Border", color,
-            new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, thickness));
-        CreateBorder(parent, "Left Border", color,
-            new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(thickness, 0f));
-        CreateBorder(parent, "Right Border", color,
-            new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(thickness, 0f));
-    }
-
-    private static void CreateBorder(
-        Transform parent,
-        string name,
-        Color color,
-        Vector2 anchorMin,
-        Vector2 anchorMax,
-        Vector2 size)
-    {
-        GameObject border = CreatePanel(parent, name, color, anchorMin, anchorMax, size);
-        border.GetComponent<Image>().raycastTarget = false;
+        RectTransform key = CreateArtwork(parent, name, sprite,
+            Vector2.zero, Vector2.zero, new Vector2(99f, 73f), preserveAspect: true);
+        key.gameObject.AddComponent<LayoutElement>().preferredWidth = key.sizeDelta.x;
+        TMP_Text noteLabel = CreateText(key, "Label", label, 38, FontStyles.Bold, Vector2.zero, Vector2.one, Vector2.zero);
+        noteLabel.color = Ink;
+        FitLabel(noteLabel, 38f);
     }
 
     private static TMP_Text CreateInputButton(
-        Transform parent, string name, string label, UnityEngine.Events.UnityAction action)
+        Transform parent, string name, Sprite sprite, UnityEngine.Events.UnityAction action, string label = null)
     {
         Button button = CreateButton(parent, name, label, Vector2.zero, Vector2.zero, labelSize: 42f);
+        button.image.sprite = sprite;
+        button.image.color = Color.white;
+        button.image.preserveAspect = true;
         AddLayoutSize(button.gameObject, flexibleWidth: 1f);
-        TMP_Text keyLabel = button.GetComponentInChildren<TMP_Text>();
-        keyLabel.fontSizeMin = 18f;
-        keyLabel.fontSizeMax = 42f;
-        keyLabel.enableAutoSizing = true;
         UnityEventTools.AddPersistentListener(button.onClick, action);
+        if (label == null)
+            return null;
+
+        TMP_Text keyLabel = button.GetComponentInChildren<TMP_Text>();
+        keyLabel.color = Ink;
+        FitLabel(keyLabel, 42f);
         return keyLabel;
+    }
+
+    private static void FitLabel(TMP_Text label, float maxSize)
+    {
+        label.fontSizeMin = 18f;
+        label.fontSizeMax = maxSize;
+        label.enableAutoSizing = true;
     }
 
     private static Button CreateButton(
@@ -272,8 +294,9 @@ public static class SocialInterruptionSceneBuilder
     {
         GameObject buttonObject = CreatePanel(parent, name, new Color(0.31f, 0.20f, 0.48f), anchor, anchor, dimensions);
         Button button = buttonObject.AddComponent<Button>();
-        TMP_Text text = CreateText(buttonObject.transform, "Label", label, labelSize, FontStyles.Bold, Vector2.zero, Vector2.one, Vector2.zero);
-        text.raycastTarget = false;
+        button.targetGraphic = buttonObject.GetComponent<Image>();
+        if (label != null)
+            CreateText(buttonObject.transform, "Label", label, labelSize, FontStyles.Bold, Vector2.zero, Vector2.one, Vector2.zero);
         return button;
     }
 
@@ -284,17 +307,16 @@ public static class SocialInterruptionSceneBuilder
         return layout;
     }
 
-    private static Transform CreateKeyRow(Transform parent, string name, int horizontalPadding)
+    private static Transform CreateKeyRow(Transform parent, string name)
     {
         GameObject row = CreateLayoutObject(parent, name);
-        ConfigureLayout<HorizontalLayoutGroup>(row, KeySpacing,
-            new RectOffset(horizontalPadding, horizontalPadding, 0, 0), expandHeight: true);
+        ConfigureLayout<HorizontalLayoutGroup>(row, KeySpacing, expandHeight: true);
         AddLayoutSize(row, flexibleHeight: 1f);
         return row.transform;
     }
 
     private static void ConfigureLayout<T>(
-        GameObject target, float spacing, RectOffset padding = null,
+        GameObject target, float spacing,
         bool expandWidth = false, bool expandHeight = false) where T : HorizontalOrVerticalLayoutGroup
     {
         T group = target.AddComponent<T>();
@@ -304,8 +326,6 @@ public static class SocialInterruptionSceneBuilder
         group.childForceExpandWidth = expandWidth;
         group.childForceExpandHeight = expandHeight;
         group.spacing = spacing;
-        if (padding != null)
-            group.padding = padding;
     }
 
     private static void AddLayoutSize(GameObject target, float flexibleWidth = -1f, float flexibleHeight = -1f)

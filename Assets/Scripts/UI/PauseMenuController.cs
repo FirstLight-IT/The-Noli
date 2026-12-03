@@ -24,7 +24,6 @@ public sealed class PauseMenuController : MonoBehaviour
 
     [Header("Confirmation Page")]
     [SerializeField] private TMP_Text confirmationTitleText;
-    [SerializeField] private TMP_Text confirmationMessageText;
     [SerializeField] private TMP_Text confirmButtonText;
     [SerializeField] private Button confirmButton;
     [SerializeField] private Button cancelButton;
@@ -146,8 +145,6 @@ public sealed class PauseMenuController : MonoBehaviour
 
         awaitingQuitConfirmation = true;
         confirmationTitleText.SetText("Quit Game?");
-        confirmationMessageText.SetText(
-            "Your current progress will be saved before the game closes.");
         confirmButtonText.SetText("Save and Quit");
         ShowConfirmationPage();
     }
@@ -253,8 +250,11 @@ public sealed class PauseMenuController : MonoBehaviour
 
     private void SetStatus(string status)
     {
-        if (statusText != null)
-            statusText.SetText(status ?? string.Empty);
+        if (statusText == null)
+            return;
+
+        statusText.SetText(status ?? string.Empty);
+        statusText.gameObject.SetActive(!string.IsNullOrWhiteSpace(status));
     }
 
     private void SetButtonsInteractable(bool interactable)
@@ -276,7 +276,7 @@ public sealed class PauseMenuController : MonoBehaviour
         if (panelRoot == null || pausePage == null || confirmationPage == null ||
             resumeButton == null ||
             returnToMainMenuButton == null || quitGameButton == null ||
-            confirmationTitleText == null || confirmationMessageText == null ||
+            confirmationTitleText == null ||
             confirmButtonText == null || confirmButton == null || cancelButton == null)
         {
             error = "Pause Menu Controller has unassigned UI references.";

@@ -1,7 +1,8 @@
 const { DataApi } = require("@unity-services/cloud-save-1.4");
 
 const ROOM_KEY = "room";
-const EXPECTED_SCHEMA_VERSION = 3;
+const CURRENT_SCHEMA_VERSION = 3;
+const SUPPORTED_SCHEMA_VERSIONS = new Set([2, CURRENT_SCHEMA_VERSION]);
 const MAX_CHAPTERS = 20;
 const MAX_ARTIFACTS_PER_CHAPTER = 500;
 
@@ -33,8 +34,7 @@ module.exports = async ({ params, context, logger }) => {
   let snapshot;
   let newlyUploadedChapters = 0;
 
-  if (existing && (existing.schemaVersion === 2 ||
-                   existing.schemaVersion === EXPECTED_SCHEMA_VERSION)) {
+  if (existing && SUPPORTED_SCHEMA_VERSIONS.has(existing.schemaVersion)) {
     if (clean(existing.playthroughId) !== clean(incoming.playthroughId)) {
       throw new Error(
         "This classroom already has analytics from a different playthrough."
@@ -61,7 +61,7 @@ module.exports = async ({ params, context, logger }) => {
         );
       }
     }
-    snapshot.schemaVersion = EXPECTED_SCHEMA_VERSION;
+    snapshot.schemaVersion = CURRENT_SCHEMA_VERSION;
     snapshot.lastSyncedAtUtc = now;
   } else {
     snapshot = sanitizeProgress(incoming);
@@ -103,7 +103,7 @@ function parseProgress(value) {
 }
 
 function validateProgress(progress, roomId, playerId) {
-  if (!progress || progress.schemaVersion !== EXPECTED_SCHEMA_VERSION) {
+  if (!progress || !SUPPORTED_SCHEMA_VERSIONS.has(progress.schemaVersion)) {
     throw new Error("Unsupported classroom analytics version.");
   }
   if (!isSafeId(roomId) || clean(progress.roomId) !== roomId) {
@@ -169,7 +169,7 @@ function validateArtifactDetails(chapter) {
 
 function sanitizeProgress(progress) {
   return {
-    schemaVersion: EXPECTED_SCHEMA_VERSION,
+    schemaVersion: CURRENT_SCHEMA_VERSION,
     roomId: clean(progress.roomId),
     accountId: clean(progress.accountId),
     playthroughId: clean(progress.playthroughId),

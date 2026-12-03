@@ -13,6 +13,14 @@ public sealed class ClassroomSummary
 }
 
 [Serializable]
+public sealed class ClassroomSettingsResponse
+{
+    public bool success;
+    public string error = string.Empty;
+    public ClassroomSummary classroom;
+}
+
+[Serializable]
 public sealed class ClassroomMembership
 {
     public string roomId = string.Empty;

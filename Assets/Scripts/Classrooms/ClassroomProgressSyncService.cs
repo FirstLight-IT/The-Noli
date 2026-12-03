@@ -5,8 +5,9 @@ using UnityEngine;
 
 public static class ClassroomProgressSyncService
 {
-    private static readonly Dictionary<string, string> PendingJsonByRoom = new(
-        StringComparer.Ordinal);
+    private static readonly Dictionary<string, (
+        string json, TaskCompletionSource<ClassroomActionResponse> completion)> PendingByRoom =
+        new(StringComparer.Ordinal);
     private static readonly HashSet<string> RunningRooms = new(StringComparer.Ordinal);
 
     public static void Queue(string roomId, GameSaveData saveData)
@@ -23,11 +24,50 @@ public static class ClassroomProgressSyncService
         if (submission.chapters.Count == 0)
             return;
 
-        string normalizedRoomId = roomId.Trim();
-        PendingJsonByRoom[normalizedRoomId] = JsonUtility.ToJson(submission);
+        _ = EnqueueAsync(submission);
+    }
 
-        if (RunningRooms.Add(normalizedRoomId))
-            _ = DrainAsync(normalizedRoomId);
+    public static Task<ClassroomActionResponse> SubmitSavedProgressAsync(string roomId)
+    {
+        if (!PlayerSession.IsSignedIn || string.IsNullOrWhiteSpace(PlayerSession.AccountId))
+            throw new InvalidOperationException("Sign in to submit classroom analytics.");
+
+        if (Application.internetReachability == NetworkReachability.NotReachable)
+            throw new InvalidOperationException("Connect to the internet to submit classroom analytics.");
+
+        string directory = SaveStorageScope.GetClassroomSaveDirectory(
+            Application.persistentDataPath, PlayerSession.AccountId, roomId);
+        SaveFileService save = new(directory, SaveFileService.MinimumSlotNumber);
+        if (!save.HasAnySaveFiles())
+            throw new InvalidOperationException("Play this classroom before submitting analytics.");
+
+        if (!save.TryLoad(out GameSaveData saveData, out string error))
+        {
+            Debug.LogWarning($"Classroom save could not be read: {error}");
+            throw new InvalidOperationException("The classroom save could not be read.");
+        }
+
+        ClassroomProgressSubmission submission = CreateSubmission(roomId, saveData);
+        if (submission.chapters.Count == 0)
+            throw new InvalidOperationException("Complete a classroom chapter before submitting analytics.");
+
+        return EnqueueAsync(submission);
+    }
+
+    private static Task<ClassroomActionResponse> EnqueueAsync(
+        ClassroomProgressSubmission submission)
+    {
+        string roomId = submission.roomId;
+        var completion = PendingByRoom.TryGetValue(roomId, out var pending)
+            ? pending.completion
+            : new TaskCompletionSource<ClassroomActionResponse>(
+                TaskCreationOptions.RunContinuationsAsynchronously);
+        PendingByRoom[roomId] = (JsonUtility.ToJson(submission), completion);
+
+        if (RunningRooms.Add(roomId))
+            _ = DrainAsync(roomId);
+
+        return completion.Task;
     }
 
     private static ClassroomProgressSubmission CreateSubmission(
@@ -84,26 +124,26 @@ public static class ClassroomProgressSyncService
     {
         try
         {
-            while (PendingJsonByRoom.Remove(roomId, out string progressJson))
+            while (PendingByRoom.Remove(roomId, out var pending))
             {
-                ClassroomActionResponse response = await ClassroomService
-                    .SubmitProgressAsync(roomId, progressJson);
-                if (response == null || !response.success)
+                ClassroomActionResponse response;
+                try
                 {
-                    Debug.LogWarning(
-                        response?.error ?? "Classroom progress could not be synchronized.");
+                    response = await ClassroomService.SubmitProgressAsync(roomId, pending.json);
                 }
+                catch (Exception exception)
+                {
+                    response = new ClassroomActionResponse { error = exception.Message };
+                }
+
+                pending.completion.SetResult(response);
+                if (!response.success)
+                    Debug.LogWarning(response.error);
             }
-        }
-        catch (Exception exception)
-        {
-            Debug.LogWarning($"Classroom progress sync failed: {exception.Message}");
         }
         finally
         {
             RunningRooms.Remove(roomId);
-            if (PendingJsonByRoom.ContainsKey(roomId) && RunningRooms.Add(roomId))
-                _ = DrainAsync(roomId);
         }
     }
 }

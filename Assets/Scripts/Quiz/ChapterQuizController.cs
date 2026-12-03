@@ -248,6 +248,7 @@ public sealed class ChapterQuizController : MonoBehaviour
             return;
         }
 
+        MainMenuController.RequestChapterSelectionOnLoad();
         ReturnToMainMenu();
     }
 

@@ -49,6 +49,15 @@ public sealed class TeacherClassroomDashboardController : MonoBehaviour
     [SerializeField] private Button refreshButton;
     [SerializeField] private Button backButton;
 
+    [Header("Classroom Settings")]
+    [SerializeField] private Button settingsButton;
+    [SerializeField] private GameObject settingsPanel;
+    [SerializeField] private TMP_InputField classroomNameInput;
+    [SerializeField] private TMP_InputField classroomPasswordInput;
+    [SerializeField] private TMP_Text settingsStatusText;
+    [SerializeField] private Button saveSettingsButton;
+    [SerializeField] private Button closeSettingsButton;
+
     private ClassroomDashboardResponse dashboardData;
     private IReadOnlyList<ClassroomMemberSummary> studentRoster;
     private int studentPage;
@@ -60,6 +69,10 @@ public sealed class TeacherClassroomDashboardController : MonoBehaviour
     {
         refreshButton?.onClick.AddListener(RefreshDashboard);
         backButton?.onClick.AddListener(ReturnToMainMenu);
+        settingsButton?.onClick.AddListener(OpenSettings);
+        saveSettingsButton?.onClick.AddListener(SaveSettings);
+        closeSettingsButton?.onClick.AddListener(CloseSettings);
+        settingsPanel?.SetActive(false);
         previousStudentsButton?.onClick.AddListener(ShowPreviousStudents);
         nextStudentsButton?.onClick.AddListener(ShowNextStudents);
         studentUploadsTab?.onClick.AddListener(ShowStudentUploads);
@@ -92,6 +105,9 @@ public sealed class TeacherClassroomDashboardController : MonoBehaviour
     {
         refreshButton?.onClick.RemoveListener(RefreshDashboard);
         backButton?.onClick.RemoveListener(ReturnToMainMenu);
+        settingsButton?.onClick.RemoveListener(OpenSettings);
+        saveSettingsButton?.onClick.RemoveListener(SaveSettings);
+        closeSettingsButton?.onClick.RemoveListener(CloseSettings);
         previousStudentsButton?.onClick.RemoveListener(ShowPreviousStudents);
         nextStudentsButton?.onClick.RemoveListener(ShowNextStudents);
         studentUploadsTab?.onClick.RemoveListener(ShowStudentUploads);
@@ -113,6 +129,16 @@ public sealed class TeacherClassroomDashboardController : MonoBehaviour
         RenderStudentSummary("Loading classroom dashboard...");
 
         string roomId = TeacherClassroomDashboardLaunchContext.RoomId;
+        if (ClassroomService.IsNoInternetConnection())
+        {
+            studentRoster = null;
+            isBusy = false;
+            SetInteractable(true);
+            RenderStudentCards();
+            RenderStudentSummary(ClassroomService.NoInternetConnectionMessage);
+            return;
+        }
+
         Task<IReadOnlyList<ClassroomMemberSummary>> rosterTask = LoadRosterAsync(roomId);
         ClassroomDashboardResponse response = await ClassroomService.GetDashboardAsync(roomId);
         studentRoster = await rosterTask;
@@ -145,7 +171,10 @@ public sealed class TeacherClassroomDashboardController : MonoBehaviour
         }
         catch (System.Exception exception)
         {
-            Debug.LogWarning($"The student roster could not be loaded. {exception.Message}");
+            string message = ClassroomService.FormatServiceError(
+                exception,
+                "The student roster could not be loaded.");
+            Debug.LogWarning($"The student roster could not be loaded. {message}");
             return null;
         }
     }
@@ -157,6 +186,80 @@ public sealed class TeacherClassroomDashboardController : MonoBehaviour
 
         TeacherClassroomDashboardLaunchContext.Clear();
         SceneManager.LoadScene(MainMenuSceneName);
+    }
+
+    private void OpenSettings()
+    {
+        if (isBusy || settingsPanel == null)
+            return;
+
+        classroomNameInput.text =
+            dashboardData?.roomName ?? TeacherClassroomDashboardLaunchContext.RoomName;
+        classroomPasswordInput.text =
+            dashboardData?.joinCode ?? TeacherClassroomDashboardLaunchContext.JoinCode;
+        SetText(settingsStatusText, string.Empty);
+        SetInteractable(false);
+        settingsPanel.SetActive(true);
+        classroomNameInput.Select();
+    }
+
+    private void CloseSettings()
+    {
+        if (isBusy)
+            return;
+
+        settingsPanel.SetActive(false);
+        SetInteractable(true);
+        RenderStudentCards();
+        settingsButton.Select();
+    }
+
+    private async void SaveSettings()
+    {
+        if (isBusy)
+            return;
+
+        isBusy = true;
+        SetSettingsInteractable(false);
+        SetText(settingsStatusText, "Saving classroom settings...");
+        try
+        {
+            ClassroomOperationResult result = await ClassroomService.UpdateSettingsAsync(
+                TeacherClassroomDashboardLaunchContext.RoomId,
+                classroomNameInput.text,
+                classroomPasswordInput.text);
+            if (!result.Success)
+            {
+                SetText(settingsStatusText, result.Error);
+                return;
+            }
+
+            ClassroomSummary classroom = result.Classroom;
+            TeacherClassroomDashboardLaunchContext.Set(classroom);
+            if (dashboardData != null)
+            {
+                dashboardData.roomName = classroom.roomName;
+                dashboardData.joinCode = classroom.joinCode;
+                dashboardData.status = classroom.status;
+            }
+            classroomNameInput.text = classroom.roomName;
+            classroomPasswordInput.text = classroom.joinCode;
+            SetText(settingsStatusText, "Classroom settings saved.");
+            RenderDashboard();
+        }
+        finally
+        {
+            isBusy = false;
+            SetSettingsInteractable(true);
+        }
+    }
+
+    private void SetSettingsInteractable(bool interactable)
+    {
+        classroomNameInput.interactable = interactable;
+        classroomPasswordInput.interactable = interactable;
+        saveSettingsButton.interactable = interactable;
+        closeSettingsButton.interactable = interactable;
     }
 
     private void RenderDashboard()
@@ -415,6 +518,8 @@ public sealed class TeacherClassroomDashboardController : MonoBehaviour
             refreshButton.interactable = interactable;
         if (backButton != null)
             backButton.interactable = interactable;
+        if (settingsButton != null)
+            settingsButton.interactable = interactable;
         if (chapterDropdown != null)
             chapterDropdown.interactable = interactable;
         if (studentUploadsTab != null)

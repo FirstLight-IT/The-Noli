@@ -11,6 +11,7 @@ public sealed class ChapterController : MonoBehaviour
     public static bool IsChapterOpening { get; private set; }
 
     private const float DirectQuizFadeDuration = 0.65f;
+    private const string IbarraCharacterId = "crisostomo_ibarra";
     private static string requestedChapterId;
 
     [Header("Chapter Selection")]
@@ -99,6 +100,9 @@ public sealed class ChapterController : MonoBehaviour
             IsChapterOpening = false;
             yield break;
         }
+
+        // The unlock can trigger an autosave. Wait until the scene's checkpoint has been restored.
+        UnlockIbarraJournalEntry();
 
         if (resumeFromAutosave)
         {
@@ -490,6 +494,24 @@ public sealed class ChapterController : MonoBehaviour
                 (chapter == activeChapter || saveData?.FindChapter(chapter.ChapterId)?.completedEver == true))
             {
                 JournalUnlockRegistry.Unlock(GlossaryJournalController.CollectionID, chapter.ChapterId);
+            }
+        }
+    }
+
+    private void UnlockIbarraJournalEntry()
+    {
+        GameSaveData saveData = SaveGameManager.CurrentData;
+        foreach (ChapterDataSO chapter in ConfiguredChapters)
+        {
+            if (!string.Equals(chapter.PlayerCharacter?.NpcID, IbarraCharacterId, StringComparison.Ordinal))
+                continue;
+
+            ChapterSaveData progress = saveData?.FindChapter(chapter.ChapterId);
+            if (chapter == activeChapter || progress?.completedEver == true ||
+                !string.IsNullOrWhiteSpace(progress?.startedAtUtc))
+            {
+                JournalUnlockRegistry.Unlock(JournalUnlockRegistry.CharacterCollection, IbarraCharacterId);
+                return;
             }
         }
     }

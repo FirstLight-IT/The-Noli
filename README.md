@@ -17,6 +17,24 @@ Settings scene list. UGS-backed account, classroom, Cloud Save, and Cloud Code
 flows require the correct Unity project link and deployed services; repository
 validation does not confirm the live UGS environment.
 
+## Teacher registration deployment
+
+For each UGS environment, publish `CreateAccountProfile` first. Teacher sign-up
+pauses until the private email registry is initialized. Player sign-up can
+continue during setup.
+
+Run the initializer once per environment with Node.js 22 or newer. Set
+`UGS_SERVICE_KEY_ID` and `UGS_SERVICE_SECRET_KEY` for a Unity service account
+with the Cloud Save Editor role. Pass the project and environment UUIDs.
+
+```powershell
+node Tools/InitializeTeacherEmailRegistry.mjs <project-id> <environment-id>
+```
+
+The initializer imports the school emails from existing Teacher profiles in all
+verification states. It preserves existing accounts and reports how many profiles
+already share an email.
+
 ## Editor tools
 
 The recurring project commands are under `Tools > The Noli`:

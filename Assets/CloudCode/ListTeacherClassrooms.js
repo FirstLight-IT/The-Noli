@@ -29,6 +29,7 @@ module.exports = async ({ context, logger }) => {
     return { rooms: [] };
   }
 
+  const settings = (await loadClassroomSettings(cloudSave, context.projectId))?.value;
   const rooms = [];
   for (const roomId of ownedRoomIds) {
     const response = await cloudSave.getPrivateCustomItems(
@@ -46,8 +47,8 @@ module.exports = async ({ context, logger }) => {
 
     rooms.push({
       roomId: room.roomId,
-      roomName: room.roomName,
-      joinCode: room.joinCode,
+      roomName: settings?.[roomId]?.roomName || room.roomName,
+      joinCode: settings?.[roomId]?.joinCode || room.joinCode,
       status: room.status,
       createdAtUtc: room.createdAtUtc,
       memberCount: Array.isArray(room.members)
@@ -76,6 +77,16 @@ async function loadProtectedValue(cloudSave, projectId, playerId, key) {
 
 function roomEntityId(roomId) {
   return `classroom_${roomId}`;
+}
+
+async function loadClassroomSettings(cloudSave, projectId) {
+  try {
+    const response = await cloudSave.getPrivateCustomItems(projectId, "classroom-settings");
+    return response.data.results.find(item => item.key === "rooms");
+  } catch (error) {
+    if (error.response?.status === 404) return undefined;
+    throw error;
+  }
 }
 
 module.exports.params = {};

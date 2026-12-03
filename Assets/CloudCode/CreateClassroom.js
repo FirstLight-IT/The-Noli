@@ -49,7 +49,7 @@ module.exports = async ({ params, context, logger }) => {
   }
 
   const roomId = createRoomId(context.playerId);
-  const joinCode = await createUniqueJoinCode(cloudSave, context.projectId);
+  const joinCode = await createUniqueJoinCode(cloudSave, context.projectId, roomId);
   const createdAtUtc = new Date().toISOString();
   const room = {
     roomId,
@@ -103,7 +103,7 @@ async function loadProtectedValue(cloudSave, projectId, playerId, key) {
   return item ? item.value : null;
 }
 
-async function createUniqueJoinCode(cloudSave, projectId) {
+async function createUniqueJoinCode(cloudSave, projectId, roomId) {
   for (let attempt = 0; attempt < 10; attempt++) {
     let code = "";
     for (let index = 0; index < 6; index++) {
@@ -114,8 +114,21 @@ async function createUniqueJoinCode(cloudSave, projectId) {
       projectId,
       codeEntityId(code)
     );
-    if (!existing.data.results || existing.data.results.length === 0) {
+    if (existing.data.results?.length > 0) continue;
+    const settings = await loadClassroomSettings(cloudSave, projectId);
+    if (!settings) return code; // Legacy environments can still create classrooms.
+    if (!settings.writeLock || !settings.value)
+      throw new Error("Classroom passwords are temporarily unavailable.");
+    if (Object.values(settings.value).some(room => room.joinCode === code)) continue;
+    try {
+      await cloudSave.setPrivateCustomItem(projectId, "classroom-settings", {
+        key: "rooms",
+        value: { ...settings.value, [roomId]: { joinCode: code } },
+        writeLock: settings.writeLock
+      });
       return code;
+    } catch (error) {
+      if (error.response?.status !== 409) throw error;
     }
   }
 
@@ -143,6 +156,16 @@ function codeEntityId(code) {
 
 function clean(value) {
   return typeof value === "string" ? value.trim() : "";
+}
+
+async function loadClassroomSettings(cloudSave, projectId) {
+  try {
+    const response = await cloudSave.getPrivateCustomItems(projectId, "classroom-settings");
+    return response.data.results.find(item => item.key === "rooms");
+  } catch (error) {
+    if (error.response?.status === 404) return undefined;
+    throw error;
+  }
 }
 
 module.exports.params = {

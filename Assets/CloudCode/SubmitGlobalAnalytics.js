@@ -3,7 +3,8 @@ const { DataApi } = require("@unity-services/cloud-save-1.4");
 const PROFILE_KEY = "account_profile";
 const SUBMISSION_KEY = "global_analytics_submission";
 const SUBMISSION_STATUS_KEY = "global_analytics_submission_status";
-const EXPECTED_SCHEMA_VERSION = 2;
+const LEGACY_SCHEMA_VERSION = 1;
+const CURRENT_SCHEMA_VERSION = 2;
 const MAX_CHAPTERS = 20;
 const MAX_ARTIFACTS_PER_CHAPTER = 500;
 
@@ -65,12 +66,12 @@ module.exports = async ({ params, context, logger }) => {
       }
     }
 
-    submission.schemaVersion = EXPECTED_SCHEMA_VERSION;
+    submission.schemaVersion = CURRENT_SCHEMA_VERSION;
     submission.lastUpdatedAtUtc = new Date().toISOString();
   } else {
     const now = new Date().toISOString();
     submission = {
-      schemaVersion: EXPECTED_SCHEMA_VERSION,
+      schemaVersion: CURRENT_SCHEMA_VERSION,
       accountId: context.playerId,
       playthroughId: incoming.playthroughId,
       gameVersion: incoming.gameVersion,
@@ -130,7 +131,9 @@ function parseSubmission(value) {
 }
 
 function validateSubmission(submission, authenticatedPlayerId) {
-  if (!submission || submission.schemaVersion !== EXPECTED_SCHEMA_VERSION) {
+  if (!submission ||
+      (submission.schemaVersion !== LEGACY_SCHEMA_VERSION &&
+       submission.schemaVersion !== CURRENT_SCHEMA_VERSION)) {
     throw new Error("Unsupported Global Analytics submission version.");
   }
 

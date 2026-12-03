@@ -2,6 +2,10 @@ const { DataApi } = require("@unity-services/cloud-save-1.4");
 
 const PROFILE_KEY = "account_profile";
 const TEACHER_REQUEST_STATUS_KEY = "teacher_request_status";
+const TEACHER_EMAIL_REGISTRY_ID = "teacher-email-registry";
+const TEACHER_EMAIL_REGISTRY_KEY = "accounts";
+const TEACHER_EMAIL_IN_USE = "That school email is already in use. Sign in to your existing Teacher account.";
+const TEACHER_REGISTRATION_UNAVAILABLE = "Teacher registration is temporarily unavailable. Please try again.";
 
 module.exports = async ({ params, context, logger }) => {
   const username = clean(params.username);
@@ -54,15 +58,18 @@ module.exports = async ({ params, context, logger }) => {
     createdAtUtc: new Date().toISOString()
   };
 
-  await cloudSave.setProtectedItem(context.projectId, context.playerId, {
-    key: PROFILE_KEY,
-    value: profile
-  });
-
   if (requestedRole === "teacher") {
+    await claimTeacherEmail(cloudSave, context, schoolEmail);
+    await cloudSave.setProtectedItemBatch(context.projectId, context.playerId, {
+      data: [
+        { key: PROFILE_KEY, value: profile },
+        { key: TEACHER_REQUEST_STATUS_KEY, value: "Pending" }
+      ]
+    });
+  } else {
     await cloudSave.setProtectedItem(context.projectId, context.playerId, {
-      key: TEACHER_REQUEST_STATUS_KEY,
-      value: "Pending"
+      key: PROFILE_KEY,
+      value: profile
     });
   }
 
@@ -73,6 +80,52 @@ module.exports = async ({ params, context, logger }) => {
 
   return profile;
 };
+
+async function claimTeacherEmail(cloudSave, { projectId, playerId }, schoolEmail) {
+  // An administrator seeds this item with existing profiles before opening registration.
+  // Every registration uses its write lock so simultaneous claims cannot both succeed.
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const response = await cloudSave.getPrivateCustomItems(projectId, TEACHER_EMAIL_REGISTRY_ID)
+      .catch(error => {
+        if (error.response?.status === 404) {
+          throw new Error(TEACHER_REGISTRATION_UNAVAILABLE);
+        }
+        throw error;
+      });
+    const registry = response.data.results.find(({ key }) => key === TEACHER_EMAIL_REGISTRY_KEY);
+    if (!registry?.writeLock || !registry.value ||
+        typeof registry.value !== "object" || Array.isArray(registry.value)) {
+      throw new Error(TEACHER_REGISTRATION_UNAVAILABLE);
+    }
+
+    const accounts = registry.value;
+    if (Object.prototype.hasOwnProperty.call(accounts, schoolEmail)) {
+      if (accounts[schoolEmail] === playerId) {
+        return;
+      }
+      throw new Error(TEACHER_EMAIL_IN_USE);
+    }
+
+    if (Object.values(accounts).includes(playerId)) {
+      throw new Error("Use the same school email to finish your Teacher registration.");
+    }
+
+    try {
+      await cloudSave.setPrivateCustomItem(projectId, TEACHER_EMAIL_REGISTRY_ID, {
+        key: TEACHER_EMAIL_REGISTRY_KEY,
+        value: { ...accounts, [schoolEmail]: playerId },
+        writeLock: registry.writeLock
+      });
+      return;
+    } catch (error) {
+      if (error.response?.status !== 409) {
+        throw error;
+      }
+    }
+  }
+
+  throw new Error(TEACHER_REGISTRATION_UNAVAILABLE);
+}
 
 function clean(value) {
   return typeof value === "string" ? value.trim() : "";

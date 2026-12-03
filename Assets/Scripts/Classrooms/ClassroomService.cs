@@ -1,11 +1,15 @@
 using System;
 using System.Collections.Generic;
+using System.Net;
+using System.Net.Http;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Unity.Services.CloudCode;
 using UnityEngine;
 
 public static class ClassroomService
 {
+    public const string NoInternetConnectionMessage = "No internet connection";
     private const int TeacherClassroomLimit = 4;
     private const string TeacherClassroomLimitMessage =
         "You can have up to four classrooms. Delete one in Manage Classrooms to make room.";
@@ -19,6 +23,7 @@ public static class ClassroomService
     private const string ValidateClassroomAccessScriptName = "ValidateClassroomAccess";
     private const string SubmitClassroomProgressScriptName = "SubmitClassroomProgress";
     private const string GetClassroomDashboardScriptName = "GetClassroomDashboard";
+    private const string UpdateClassroomSettingsScriptName = "UpdateClassroomSettings";
 
     public static async Task<ClassroomOperationResult> CreateAsync(string roomName)
     {
@@ -39,11 +44,16 @@ public static class ClassroomService
         if (!rooms.Success)
         {
             return ClassroomOperationResult.Failed(
-                "Could not check your classroom count. Please try again.");
+                string.Equals(rooms.Error, NoInternetConnectionMessage, StringComparison.Ordinal)
+                    ? NoInternetConnectionMessage
+                    : "Could not check your classroom count. Please try again.");
         }
 
         if (rooms.Classrooms.Count >= TeacherClassroomLimit)
             return ClassroomOperationResult.Failed(TeacherClassroomLimitMessage);
+
+        if (IsNoInternetConnection())
+            return ClassroomOperationResult.Failed(NoInternetConnectionMessage);
 
         try
         {
@@ -61,11 +71,54 @@ public static class ClassroomService
         }
         catch (Exception exception)
         {
+            if (IsConnectionException(exception))
+                return ClassroomOperationResult.Failed(NoInternetConnectionMessage);
+
             string error = exception.Message.IndexOf(
                 "A Teacher may own at most four classrooms", StringComparison.OrdinalIgnoreCase) >= 0
                 ? TeacherClassroomLimitMessage
                 : exception.Message;
             return ClassroomOperationResult.Failed(error);
+        }
+    }
+
+    public static async Task<ClassroomOperationResult> UpdateSettingsAsync(
+        string roomId, string roomName, string password)
+    {
+        if (!PlayerSession.IsSignedIn || PlayerSession.EffectiveRole != AccountRole.Teacher)
+            return ClassroomOperationResult.Failed("Verified Teacher access is required.");
+
+        string name = roomName?.Trim() ?? string.Empty;
+        string joinCode = password?.Trim().ToUpperInvariant() ?? string.Empty;
+        if (name.Length < 3 || name.Length > 50)
+            return ClassroomOperationResult.Failed("Use 3 to 50 characters for the classroom name.");
+        if (!Regex.IsMatch(joinCode, @"\A[A-Z2-9]{6}\z"))
+            return ClassroomOperationResult.Failed("Use six letters or digits 2 to 9 for the password.");
+        if (IsNoInternetConnection())
+            return ClassroomOperationResult.Failed(NoInternetConnectionMessage);
+
+        try
+        {
+            ClassroomSettingsResponse response = await CloudCodeService.Instance
+                .CallEndpointAsync<ClassroomSettingsResponse>(
+                    UpdateClassroomSettingsScriptName,
+                    new Dictionary<string, object>
+                    {
+                        ["roomId"] = roomId,
+                        ["roomName"] = name,
+                        ["joinCode"] = joinCode
+                    });
+            return response?.success == true && response.classroom != null
+                ? ClassroomOperationResult.Succeeded(response.classroom)
+                : ClassroomOperationResult.Failed(response?.error ?? "Classroom settings could not be saved.");
+        }
+        catch (Exception exception)
+        {
+            if (IsConnectionException(exception))
+                return ClassroomOperationResult.Failed(NoInternetConnectionMessage);
+
+            Debug.LogWarning($"Classroom settings update failed. {exception.Message}");
+            return ClassroomOperationResult.Failed("Classroom settings could not be saved. Please try again.");
         }
     }
 
@@ -78,6 +131,9 @@ public static class ClassroomService
                 "Verified Teacher access is required.");
         }
 
+        if (IsNoInternetConnection())
+            return TeacherClassroomListResult.Failed(NoInternetConnectionMessage);
+
         try
         {
             TeacherClassroomListResponse response = await CloudCodeService.Instance
@@ -89,7 +145,8 @@ public static class ClassroomService
         }
         catch (Exception exception)
         {
-            return TeacherClassroomListResult.Failed(exception.Message);
+            return TeacherClassroomListResult.Failed(
+                FormatServiceError(exception, "Could not load classrooms."));
         }
     }
 
@@ -105,17 +162,24 @@ public static class ClassroomService
         if (string.IsNullOrWhiteSpace(joinCode))
             throw new InvalidOperationException("Enter a classroom code.");
 
-        if (Application.internetReachability == NetworkReachability.NotReachable)
-            throw new InvalidOperationException(
-                "An internet connection is required to join a classroom.");
+        if (IsNoInternetConnection())
+            throw new InvalidOperationException(NoInternetConnectionMessage);
 
-        JoinClassroomResponse response = await CloudCodeService.Instance
-            .CallEndpointAsync<JoinClassroomResponse>(
-            JoinClassroomScriptName,
-            new Dictionary<string, object>
-            {
-                ["joinCode"] = joinCode.Trim().ToUpperInvariant()
-            });
+        JoinClassroomResponse response;
+        try
+        {
+            response = await CloudCodeService.Instance
+                .CallEndpointAsync<JoinClassroomResponse>(
+                JoinClassroomScriptName,
+                new Dictionary<string, object>
+                {
+                    ["joinCode"] = joinCode.Trim().ToUpperInvariant()
+                });
+        }
+        catch (Exception exception) when (IsConnectionException(exception))
+        {
+            throw new InvalidOperationException(NoInternetConnectionMessage, exception);
+        }
         if (response == null || !response.success || response.membership == null)
             throw new InvalidOperationException(
                 response?.error ?? "The classroom could not be joined.");
@@ -148,11 +212,13 @@ public static class ClassroomService
             ClassroomLocalCache.Save(memberships);
             return memberships;
         }
-        catch
+        catch (Exception exception)
         {
             IReadOnlyList<ClassroomMembership> cached = ClassroomLocalCache.Load();
             if (cached.Count > 0)
                 return cached;
+            if (IsConnectionException(exception))
+                throw new InvalidOperationException(NoInternetConnectionMessage, exception);
             throw;
         }
     }
@@ -163,14 +229,21 @@ public static class ClassroomService
             PlayerSession.EffectiveRole != AccountRole.Player)
             throw new InvalidOperationException("Player access is required.");
 
-        if (Application.internetReachability == NetworkReachability.NotReachable)
-            throw new InvalidOperationException(
-                "An internet connection is required to leave a classroom.");
+        if (IsNoInternetConnection())
+            throw new InvalidOperationException(NoInternetConnectionMessage);
 
-        ClassroomActionResponse response = await CloudCodeService.Instance
-            .CallEndpointAsync<ClassroomActionResponse>(
-                LeaveClassroomScriptName,
-                new Dictionary<string, object> { ["roomId"] = roomId });
+        ClassroomActionResponse response;
+        try
+        {
+            response = await CloudCodeService.Instance
+                .CallEndpointAsync<ClassroomActionResponse>(
+                    LeaveClassroomScriptName,
+                    new Dictionary<string, object> { ["roomId"] = roomId });
+        }
+        catch (Exception exception) when (IsConnectionException(exception))
+        {
+            throw new InvalidOperationException(NoInternetConnectionMessage, exception);
+        }
         if (response == null || !response.success)
             throw new InvalidOperationException(
                 response?.error ?? "The classroom could not be left.");
@@ -184,10 +257,21 @@ public static class ClassroomService
     public static async Task<IReadOnlyList<ClassroomMemberSummary>>
         GetClassroomMembersAsync(string roomId)
     {
-        ClassroomDetailsResponse response = await CloudCodeService.Instance
-            .CallEndpointAsync<ClassroomDetailsResponse>(
-                GetClassroomDetailsScriptName,
-                new Dictionary<string, object> { ["roomId"] = roomId });
+        if (IsNoInternetConnection())
+            throw new InvalidOperationException(NoInternetConnectionMessage);
+
+        ClassroomDetailsResponse response;
+        try
+        {
+            response = await CloudCodeService.Instance
+                .CallEndpointAsync<ClassroomDetailsResponse>(
+                    GetClassroomDetailsScriptName,
+                    new Dictionary<string, object> { ["roomId"] = roomId });
+        }
+        catch (Exception exception) when (IsConnectionException(exception))
+        {
+            throw new InvalidOperationException(NoInternetConnectionMessage, exception);
+        }
         if (response == null || !response.success)
             throw new InvalidOperationException(
                 response?.error ?? "The classroom roster could not be loaded.");
@@ -197,14 +281,25 @@ public static class ClassroomService
     public static async Task<string> SetClassroomStatusAsync(
         string roomId, string status)
     {
-        ClassroomStatusResponse response = await CloudCodeService.Instance
-            .CallEndpointAsync<ClassroomStatusResponse>(
-                SetClassroomStatusScriptName,
-                new Dictionary<string, object>
-                {
-                    ["roomId"] = roomId,
-                    ["status"] = status
-                });
+        if (IsNoInternetConnection())
+            throw new InvalidOperationException(NoInternetConnectionMessage);
+
+        ClassroomStatusResponse response;
+        try
+        {
+            response = await CloudCodeService.Instance
+                .CallEndpointAsync<ClassroomStatusResponse>(
+                    SetClassroomStatusScriptName,
+                    new Dictionary<string, object>
+                    {
+                        ["roomId"] = roomId,
+                        ["status"] = status
+                    });
+        }
+        catch (Exception exception) when (IsConnectionException(exception))
+        {
+            throw new InvalidOperationException(NoInternetConnectionMessage, exception);
+        }
         if (response == null || !response.success)
             throw new InvalidOperationException(
                 response?.error ?? "The classroom status could not be changed.");
@@ -213,22 +308,33 @@ public static class ClassroomService
 
     public static async Task<ClassroomAccessResponse> ValidateAccessAsync(string roomId)
     {
-        if (Application.internetReachability == NetworkReachability.NotReachable)
+        if (IsNoInternetConnection())
             return new ClassroomAccessResponse
             {
                 success = true,
                 status = "OfflineCached"
             };
 
-        ClassroomAccessResponse response = await CloudCodeService.Instance
-            .CallEndpointAsync<ClassroomAccessResponse>(
-                ValidateClassroomAccessScriptName,
-                new Dictionary<string, object> { ["roomId"] = roomId });
-        return response ?? new ClassroomAccessResponse
+        try
         {
-            success = false,
-            error = "Classroom access could not be verified."
-        };
+            ClassroomAccessResponse response = await CloudCodeService.Instance
+                .CallEndpointAsync<ClassroomAccessResponse>(
+                    ValidateClassroomAccessScriptName,
+                    new Dictionary<string, object> { ["roomId"] = roomId });
+            return response ?? new ClassroomAccessResponse
+            {
+                success = false,
+                error = "Classroom access could not be verified."
+            };
+        }
+        catch (Exception exception) when (IsConnectionException(exception))
+        {
+            return new ClassroomAccessResponse
+            {
+                success = true,
+                status = "OfflineCached"
+            };
+        }
     }
 
     public static async Task<ClassroomActionResponse> SubmitProgressAsync(
@@ -265,7 +371,7 @@ public static class ClassroomService
             return new ClassroomActionResponse
             {
                 success = false,
-                error = exception.Message
+                error = FormatServiceError(exception, "Classroom progress could not be synchronized.")
             };
         }
     }
@@ -279,6 +385,15 @@ public static class ClassroomService
             {
                 success = false,
                 error = "Verified Teacher access is required."
+            };
+        }
+
+        if (IsNoInternetConnection())
+        {
+            return new ClassroomDashboardResponse
+            {
+                success = false,
+                error = NoInternetConnectionMessage
             };
         }
 
@@ -299,9 +414,51 @@ public static class ClassroomService
             return new ClassroomDashboardResponse
             {
                 success = false,
-                error = exception.Message
+                error = FormatServiceError(exception, "The classroom dashboard could not be loaded.")
             };
         }
+    }
+
+    public static bool IsNoInternetConnection()
+    {
+        return Application.internetReachability == NetworkReachability.NotReachable;
+    }
+
+    public static bool IsConnectionException(Exception exception)
+    {
+        for (Exception current = exception; current != null; current = current.InnerException)
+        {
+            if (current is WebException || current is HttpRequestException)
+                return true;
+
+            string message = current.Message;
+            if (string.IsNullOrWhiteSpace(message))
+                continue;
+
+            if (message.IndexOf("NoInternetConnection", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                message.IndexOf("Cannot connect to destination host", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                message.IndexOf("Cannot resolve destination host", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                message.IndexOf("Unable to complete SSL connection", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                message.IndexOf("NameResolutionFailure", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                message.IndexOf("Request timeout", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                message.IndexOf("Failed to connect", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                message.IndexOf("Network is unreachable", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public static string FormatServiceError(Exception exception, string fallbackMessage)
+    {
+        if (IsNoInternetConnection() || IsConnectionException(exception))
+            return NoInternetConnectionMessage;
+
+        return string.IsNullOrWhiteSpace(exception?.Message)
+            ? fallbackMessage
+            : exception.Message;
     }
 
     private static void ReconcileDeletedClassrooms(

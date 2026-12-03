@@ -10,8 +10,8 @@ public sealed class GreetingEtiquetteMinigame : MonoBehaviour
     private enum GamePhase
     {
         PreparingPlayback,
-        HighlightingKey,
-        BetweenHighlights,
+        ShowingCue,
+        BetweenCues,
         AwaitingInput,
         ShowingRoundFeedback,
         Complete
@@ -26,8 +26,14 @@ public sealed class GreetingEtiquetteMinigame : MonoBehaviour
     [SerializeField, Min(0f)] private float preparationSeconds = 0.8f;
     [SerializeField, Min(0.05f)] private float highlightSeconds = 0.85f;
     [SerializeField, Min(0f)] private float highlightGapSeconds = 0.18f;
-    [SerializeField, Min(0f)] private float correctInputFlashSeconds = 0.18f;
     [SerializeField, Min(0f)] private float roundFeedbackSeconds = 0.9f;
+
+    [Header("Speech Bubble Playback")]
+    [SerializeField] private Image speechBubble;
+    [SerializeField] private Sprite[] speechBubbleFrames;
+    [SerializeField, Min(1f)] private float speechBubbleFramesPerSecond = 6f;
+    [SerializeField] private Image speechCue;
+    [SerializeField] private TMP_Text speechCueLabel;
 
     [Header("Playable Hierarchy Keys")]
     [SerializeField] private Image upKey;
@@ -61,21 +67,17 @@ public sealed class GreetingEtiquetteMinigame : MonoBehaviour
     private AudioVolumeSource resultAudio;
 
     private readonly List<GreetingEtiquetteInput> currentSequence = new List<GreetingEtiquetteInput>();
-    private readonly Color idleColor = new Color(0.20f, 0.16f, 0.27f);
-    private readonly Color playbackColor = new Color(0.94f, 0.68f, 0.24f);
     private readonly Color correctColor = new Color(0.22f, 0.72f, 0.48f);
     private readonly Color incorrectColor = new Color(0.82f, 0.18f, 0.18f);
 
     private System.Random random;
     private GamePhase phase;
-    private GreetingEtiquetteInput activeVisualInput;
     private float phaseRemaining;
-    private float inputFlashRemaining;
+    private float bubbleElapsed;
     private int currentRoundIndex;
     private int playbackIndex;
     private int playerInputIndex;
     private bool retryCurrentRound;
-    private bool hasActiveVisual;
     private bool isConfigured;
     private bool waitingForStart;
 
@@ -86,11 +88,13 @@ public sealed class GreetingEtiquetteMinigame : MonoBehaviour
     private void Awake()
     {
         isConfigured = upKey != null && downKey != null && leftKey != null && rightKey != null &&
-                       qKey != null && eKey != null && roundText != null && instructionText != null;
+                       qKey != null && eKey != null && roundText != null && instructionText != null &&
+                       speechBubble != null && speechBubbleFrames != null && speechBubbleFrames.Length > 0 &&
+                       speechCue != null && speechCueLabel != null;
         if (!isConfigured)
         {
             Debug.LogError(
-                "GreetingEtiquetteMinigame is missing its playable Hierarchy references. Exit Play Mode, " +
+                "GreetingEtiquetteMinigame is missing its keypad or speech bubble references. Exit Play Mode, " +
                 "then run Tools > The Noli > Minigames > Rebuild Greeting Etiquette Minigame.",
                 this);
             enabled = false;
@@ -104,8 +108,12 @@ public sealed class GreetingEtiquetteMinigame : MonoBehaviour
             qLabel.text = MinigameInputLabels.Q;
         if (eLabel != null)
             eLabel.text = MinigameInputLabels.E;
-        if (inputHint != null && MinigameInputLabels.UsesTouch)
-            inputHint.text = "Touch: Arrow buttons + A / B";
+        if (inputHint != null)
+            inputHint.text = MinigameInputLabels.UsesTouch
+                ? $"Arrow buttons and {MinigameInputLabels.Q}/{MinigameInputLabels.E}"
+                : $"Arrow keys and {MinigameInputLabels.Q}/{MinigameInputLabels.E}";
+        speechCue.gameObject.SetActive(false);
+        speechBubble.gameObject.SetActive(false);
     }
 
     private void Start() => ShowStartPrompt();
@@ -134,32 +142,37 @@ public sealed class GreetingEtiquetteMinigame : MonoBehaviour
             return;
         }
 
-        UpdateInputFlash(Time.unscaledDeltaTime);
-
         if (phase == GamePhase.AwaitingInput)
         {
             ReadKeyboardPresses();
             return;
         }
 
-        phaseRemaining -= Time.unscaledDeltaTime;
+        float deltaTime = Time.unscaledDeltaTime;
+        if (speechBubble.gameObject.activeSelf)
+        {
+            bubbleElapsed += deltaTime;
+            int frame = Mathf.FloorToInt(bubbleElapsed * speechBubbleFramesPerSecond) % speechBubbleFrames.Length;
+            speechBubble.sprite = speechBubbleFrames[frame];
+        }
+
+        phaseRemaining -= deltaTime;
         if (phaseRemaining > 0f)
             return;
 
         switch (phase)
         {
             case GamePhase.PreparingPlayback:
-                BeginNextHighlight();
+                BeginNextCue();
                 break;
-            case GamePhase.HighlightingKey:
-                SetKeyColor(activeVisualInput, idleColor);
-                hasActiveVisual = false;
-                phase = GamePhase.BetweenHighlights;
+            case GamePhase.ShowingCue:
+                speechCue.gameObject.SetActive(false);
+                phase = GamePhase.BetweenCues;
                 phaseRemaining = highlightGapSeconds;
                 break;
-            case GamePhase.BetweenHighlights:
+            case GamePhase.BetweenCues:
                 if (playbackIndex < currentSequence.Count)
-                    BeginNextHighlight();
+                    BeginNextCue();
                 else
                     BeginPlayerInput();
                 break;
@@ -190,9 +203,6 @@ public sealed class GreetingEtiquetteMinigame : MonoBehaviour
         gentlemanVisual?.ResetPose();
         currentRoundIndex = 0;
         playerInputIndex = 0;
-        inputFlashRemaining = 0f;
-        hasActiveVisual = false;
-        SetAllKeyColors(idleColor);
         if (resultPanel != null)
             resultPanel.SetActive(false);
         BeginRound();
@@ -207,14 +217,12 @@ public sealed class GreetingEtiquetteMinigame : MonoBehaviour
         if (input != expected)
         {
             AudioVolumeSource.PlayMinigameFeedback(gameObject, ref resultAudio, failClip);
-            FlashInput(input, incorrectColor);
             BeginRoundFeedback(agreed: false);
             SetFeedback("Not quite. Watch the same greeting again.", incorrectColor);
             instructionText.text = "Sequence interrupted";
             return;
         }
 
-        FlashInput(input, correctColor);
         playerInputIndex++;
         SetFeedback($"{playerInputIndex} / {currentSequence.Count}", correctColor);
 
@@ -257,33 +265,43 @@ public sealed class GreetingEtiquetteMinigame : MonoBehaviour
 
     private void SchedulePlayback(bool isRetry)
     {
-        SetAllKeyColors(idleColor);
         playbackIndex = 0;
         playerInputIndex = 0;
-        inputFlashRemaining = 0f;
-        hasActiveVisual = false;
+        bubbleElapsed = 0f;
+        speechBubble.sprite = speechBubbleFrames[0];
+        speechCue.gameObject.SetActive(false);
+        speechBubble.gameObject.SetActive(true);
         phase = GamePhase.PreparingPlayback;
         phaseRemaining = preparationSeconds;
-        instructionText.text = "Watch the greeting carefully";
-        SetFeedback(isRetry ? "Same sequence - take your time." : "Memorize each highlighted key.", Color.white);
+        instructionText.text = "Watch the keys in the speech bubble";
+        SetFeedback(isRetry ? "Watch the same sequence again." : string.Empty, Color.white);
     }
 
-    private void BeginNextHighlight()
+    private void BeginNextCue()
     {
         gentlemanVisual?.Talk();
-        activeVisualInput = currentSequence[playbackIndex++];
-        SetKeyColor(activeVisualInput, playbackColor);
-        hasActiveVisual = true;
-        phase = GamePhase.HighlightingKey;
+        GreetingEtiquetteInput input = currentSequence[playbackIndex++];
+        speechCue.sprite = GetKeyImage(input).sprite;
+        speechCueLabel.text = input switch
+        {
+            GreetingEtiquetteInput.Q => MinigameInputLabels.Q,
+            GreetingEtiquetteInput.E => MinigameInputLabels.E,
+            _ => string.Empty
+        };
+        speechCue.gameObject.SetActive(true);
+        phase = GamePhase.ShowingCue;
         phaseRemaining = highlightSeconds;
     }
 
     private void BeginPlayerInput()
     {
         gentlemanVisual?.ResetPose();
+        speechBubble.gameObject.SetActive(false);
         phase = GamePhase.AwaitingInput;
         playerInputIndex = 0;
-        instructionText.text = "Repeat the greeting in the same order";
+        instructionText.text = MinigameInputLabels.UsesTouch
+            ? "Tap the matching buttons in order."
+            : "Press the matching keys in order.";
         SetFeedback($"0 / {currentSequence.Count}", Color.white);
     }
 
@@ -303,7 +321,6 @@ public sealed class GreetingEtiquetteMinigame : MonoBehaviour
     private void FinishGame()
     {
         phase = GamePhase.Complete;
-        SetAllKeyColors(idleColor);
         instructionText.text = "All greetings completed";
         SetFeedback("Perfect recall.", correctColor);
         RefreshProgress();
@@ -326,7 +343,13 @@ public sealed class GreetingEtiquetteMinigame : MonoBehaviour
         if (resultTitleText != null)
             resultTitleText.text = "GREETING ETIQUETTE";
         if (resultBodyText != null)
-            resultBodyText.text = "Watch each greeting pattern, then repeat it in order.\n\n" + MinigameInputLabels.StartPrompt();
+        {
+            string actionKeys = $"{MinigameInputLabels.Q}/{MinigameInputLabels.E}";
+            string controls = MinigameInputLabels.UsesTouch
+                ? $"Tap the matching arrow and {actionKeys} buttons in order."
+                : $"Press the matching arrow keys and {actionKeys} in order.";
+            resultBodyText.text = $"Watch the speech bubble. {controls}\n\n" + MinigameInputLabels.StartPrompt();
+        }
         SetActionButtonLabel("START");
     }
 
@@ -367,29 +390,6 @@ public sealed class GreetingEtiquetteMinigame : MonoBehaviour
         if (keyboard.eKey.wasPressedThisFrame) SubmitInput(GreetingEtiquetteInput.E);
     }
 
-    private void FlashInput(GreetingEtiquetteInput input, Color color)
-    {
-        if (hasActiveVisual)
-            SetKeyColor(activeVisualInput, idleColor);
-        activeVisualInput = input;
-        hasActiveVisual = true;
-        inputFlashRemaining = correctInputFlashSeconds;
-        SetKeyColor(input, color);
-    }
-
-    private void UpdateInputFlash(float deltaTime)
-    {
-        if (!hasActiveVisual || inputFlashRemaining <= 0f)
-            return;
-
-        inputFlashRemaining -= deltaTime;
-        if (inputFlashRemaining > 0f)
-            return;
-
-        SetKeyColor(activeVisualInput, idleColor);
-        hasActiveVisual = false;
-    }
-
     private void RefreshProgress()
     {
         roundText.text = $"GREETING {Mathf.Min(currentRoundIndex + 1, combinationsToComplete)} / {combinationsToComplete}";
@@ -412,21 +412,6 @@ public sealed class GreetingEtiquetteMinigame : MonoBehaviour
             return;
         feedbackText.text = message;
         feedbackText.color = color;
-    }
-
-    private void SetAllKeyColors(Color color)
-    {
-        upKey.color = color;
-        downKey.color = color;
-        leftKey.color = color;
-        rightKey.color = color;
-        qKey.color = color;
-        eKey.color = color;
-    }
-
-    private void SetKeyColor(GreetingEtiquetteInput input, Color color)
-    {
-        GetKeyImage(input).color = color;
     }
 
     private Image GetKeyImage(GreetingEtiquetteInput input)

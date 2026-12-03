@@ -130,7 +130,10 @@ public class ArtifactJournalController : MonoBehaviour
         bool usePhotoBackground = detailPhotoBackground != null && image != null && artifact.HasFramedArtwork;
 
         if (detailPhotoBackground != null)
+        {
             detailPhotoBackground.overrideSprite = usePhotoBackground ? image : null;
+            detailPhotoBackground.enabled = artifact != null;
+        }
 
         if (detailImage != null)
         {

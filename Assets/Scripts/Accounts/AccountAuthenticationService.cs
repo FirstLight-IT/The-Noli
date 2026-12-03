@@ -13,56 +13,53 @@ public static class AccountAuthenticationService
     private const string InGameNameKey = "profile_in_game_name";
     private const string ProtectedProfileKey = "account_profile";
     private const string CreateProfileScriptName = "CreateAccountProfile";
+    private const string CheckTeacherSignupEmailScriptName = "CheckTeacherSignupEmail";
+    private const string TeacherSignupCheckProfile = "teacher-signup-check";
     private const string UpdateInGameNameScriptName = "UpdateInGameName";
     private const string ConfirmTeacherEmailScriptName = "ConfirmTeacherEmail";
     private const string ResendTeacherEmailCodeScriptName = "ResendTeacherEmailCode";
+    private const string TeacherEmailInUse =
+        "That school email is already in use.";
+    private const string TeacherRegistrationUnavailable =
+        "Teacher registration is temporarily unavailable. Please try again.";
 
     private static Task initializationTask;
+    private static bool isChangingSession;
 
-    public static async Task<AccountOperationResult> RestoreCachedSessionAsync()
+    public static Task<AccountOperationResult> RestoreCachedSessionAsync()
     {
-        try
+        return RunSessionOperationAsync(RestoreSessionAsync, restoreCachedSession: true);
+    }
+
+    private static async Task<AccountOperationResult> RestoreSessionAsync(
+        IAuthenticationService authentication)
+    {
+        if (!authentication.IsSignedIn)
         {
-            await EnsureInitializedAsync();
-
-            if (!AuthenticationService.Instance.IsSignedIn)
-            {
-                if (!AuthenticationService.Instance.SessionTokenExists)
-                    return AccountOperationResult.Succeeded();
-
-                await AuthenticationService.Instance.SignInAnonymouslyAsync();
-            }
-
-            if (PlayerSession.IsSignedIn &&
-                string.Equals(
-                    PlayerSession.AccountId,
-                    AuthenticationService.Instance.PlayerId,
-                    StringComparison.Ordinal))
-            {
+            if (!authentication.SessionTokenExists)
                 return AccountOperationResult.Succeeded();
-            }
+            await authentication.SignInAnonymouslyAsync();
+        }
 
-            AccountProfile profile = await LoadProtectedPlayerProfileAsync();
-            if (profile == null)
-                profile = await TryMigrateLegacyPlayerProfileAsync();
-
-            if (profile == null)
-            {
-                AuthenticationService.Instance.SignOut(clearCredentials: true);
-                return AccountOperationResult.Failed(
-                    "The saved session does not have a complete The Noli profile.");
-            }
-
-            if (!PlayerSession.TryBeginAccountSession(profile, out string error))
-                return AccountOperationResult.Failed(error);
-
+        string playerId = authentication.PlayerId;
+        if (PlayerSession.IsSignedIn &&
+            string.Equals(PlayerSession.AccountId, playerId, StringComparison.Ordinal))
+        {
             return AccountOperationResult.Succeeded();
         }
-        catch (Exception exception) when (IsExpectedServiceException(exception))
+
+        AccountProfile profile = await LoadProtectedPlayerProfileAsync();
+        if (profile == null)
+            profile = await TryMigrateLegacyPlayerProfileAsync();
+
+        if (profile == null)
         {
-            PlayerSession.ReturnToGuest();
-            return AccountOperationResult.Failed(GetFriendlyError(exception));
+            authentication.SignOut(clearCredentials: true);
+            return AccountOperationResult.Failed(
+                "The saved session does not have a complete The Noli profile.");
         }
+
+        return BeginAccountSession(authentication, playerId, profile);
     }
 
     public static async Task<AccountOperationResult> RegisterPlayerAsync(
@@ -327,12 +324,55 @@ public static class AccountAuthenticationService
                 out string error))
             return AccountOperationResult.Failed(error);
 
+        return await RunSessionOperationAsync(authentication => RegisterWithAuthenticationAsync(
+            authentication, username.Trim(), password, inGameName, requestedRole, fullName, schoolEmail));
+    }
+
+    private static async Task<AccountOperationResult> RegisterWithAuthenticationAsync(
+        IAuthenticationService authentication,
+        string username,
+        string password,
+        string inGameName,
+        AccountRole requestedRole,
+        string fullName,
+        string schoolEmail)
+    {
+        bool createdCredentials = false;
+        string registrationPlayerId = null;
+
         try
         {
-            await EnsureInitializedAsync();
-            await AuthenticationService.Instance.SignUpWithUsernamePasswordAsync(
-                username.Trim(),
-                password);
+            if (requestedRole == AccountRole.Teacher)
+            {
+                AccountOperationResult emailCheck = await CheckTeacherSignupEmailAsync(
+                    authentication, schoolEmail.Trim());
+                if (!emailCheck.Success)
+                    return emailCheck;
+            }
+
+            try
+            {
+                await authentication.SignUpWithUsernamePasswordAsync(username, password);
+                createdCredentials = true;
+            }
+            catch (RequestFailedException exception) when (
+                exception.ErrorCode == CommonErrorCodes.Conflict ||
+                exception.ErrorCode == AuthenticationErrorCodes.AccountAlreadyLinked)
+            {
+                // A previous attempt may have saved the credentials before Cloud Code responded.
+                try
+                {
+                    await authentication.SignInWithUsernamePasswordAsync(username, password);
+                }
+                catch (AuthenticationException)
+                {
+                    return AccountOperationResult.Failed("That username is already taken.");
+                }
+            }
+
+            registrationPlayerId = authentication.PlayerId;
+            if (!createdCredentials && await HasExistingProfileAsync())
+                return AccountOperationResult.Failed("That username is already taken.");
 
             AccountProfile profile = await CreateProtectedProfileAsync(
                 username,
@@ -341,15 +381,65 @@ public static class AccountAuthenticationService
                 fullName,
                 schoolEmail);
 
-            if (!PlayerSession.TryBeginAccountSession(profile, out error))
-                return AccountOperationResult.Failed(error);
-
-            return AccountOperationResult.Succeeded();
+            return BeginAccountSession(authentication, registrationPlayerId, profile);
         }
-        catch (Exception exception) when (IsExpectedServiceException(exception))
+        catch (CloudCodeException exception) when (requestedRole == AccountRole.Teacher &&
+            exception.Reason == CloudCodeExceptionReason.ScriptError &&
+            exception.ToString().Contains(TeacherEmailInUse, StringComparison.Ordinal))
         {
-            return AccountOperationResult.Failed(GetFriendlyError(exception));
+            if (createdCredentials && authentication.PlayerId == registrationPlayerId)
+            {
+                try
+                {
+                    if (await LoadProtectedPlayerProfileAsync() == null &&
+                        authentication.PlayerId == registrationPlayerId)
+                    {
+                        await authentication.DeleteAccountAsync();
+                    }
+                }
+                catch (Exception cleanupError) when (IsExpectedServiceException(cleanupError))
+                {
+                    UnityEngine.Debug.LogWarning("Could not remove unused Teacher sign-up credentials.");
+                }
+            }
+
+            return AccountOperationResult.Failed(TeacherEmailInUse);
         }
+    }
+
+    private static async Task<AccountOperationResult> CheckTeacherSignupEmailAsync(
+        IAuthenticationService authentication,
+        string schoolEmail)
+    {
+        // Cloud Code requires sign-in. Keep this anonymous session in its own Unity profile.
+        string accountProfile = authentication.Profile;
+        authentication.SwitchProfile(TeacherSignupCheckProfile);
+        try
+        {
+            await authentication.SignInAnonymouslyAsync();
+            TeacherSignupEmailCheck result = await CloudCodeService.Instance
+                .CallEndpointAsync<TeacherSignupEmailCheck>(
+                    CheckTeacherSignupEmailScriptName,
+                    new Dictionary<string, object> { ["schoolEmail"] = schoolEmail });
+
+            if (result == null)
+                return AccountOperationResult.Failed(TeacherRegistrationUnavailable);
+
+            return result.inUse
+                ? AccountOperationResult.Failed(TeacherEmailInUse)
+                : AccountOperationResult.Succeeded();
+        }
+        finally
+        {
+            authentication.SignOut();
+            authentication.SwitchProfile(accountProfile);
+        }
+    }
+
+    [Serializable]
+    private sealed class TeacherSignupEmailCheck
+    {
+        public bool inUse = false;
     }
 
     public static async Task<AccountOperationResult> SignInAsync(
@@ -359,13 +449,11 @@ public static class AccountAuthenticationService
         if (string.IsNullOrWhiteSpace(username) || string.IsNullOrEmpty(password))
             return AccountOperationResult.Failed("Enter your username and password.");
 
-        try
+        return await RunSessionOperationAsync(async authentication =>
         {
-            await EnsureInitializedAsync();
-            await AuthenticationService.Instance.SignInWithUsernamePasswordAsync(
-                username.Trim(),
-                password);
+            await authentication.SignInWithUsernamePasswordAsync(username.Trim(), password);
 
+            string playerId = authentication.PlayerId;
             AccountProfile profile = await LoadProtectedPlayerProfileAsync();
 
             if (profile == null)
@@ -373,25 +461,79 @@ public static class AccountAuthenticationService
 
             if (profile == null)
             {
-                throw new InvalidOperationException(
+                return AccountOperationResult.Failed(
                     "This account does not have a complete The Noli profile.");
             }
 
-            if (!PlayerSession.TryBeginAccountSession(profile, out string error))
-                return AccountOperationResult.Failed(error);
+            return BeginAccountSession(authentication, playerId, profile);
+        });
+    }
 
-            return AccountOperationResult.Succeeded();
+    private static AccountOperationResult BeginAccountSession(
+        IAuthenticationService authentication,
+        string playerId,
+        AccountProfile profile)
+    {
+        if (!authentication.IsSignedIn || string.IsNullOrEmpty(playerId) ||
+            !string.Equals(authentication.PlayerId, playerId, StringComparison.Ordinal) ||
+            (profile != null && !string.Equals(profile.accountId, playerId, StringComparison.Ordinal)))
+        {
+            return AccountOperationResult.Failed("The account session changed. Please try again.");
+        }
+
+        return PlayerSession.TryBeginAccountSession(profile, out string error)
+            ? AccountOperationResult.Succeeded()
+            : AccountOperationResult.Failed(error);
+    }
+
+    private static async Task<AccountOperationResult> RunSessionOperationAsync(
+        Func<IAuthenticationService, Task<AccountOperationResult>> operation,
+        bool restoreCachedSession = false)
+    {
+        if (isChangingSession)
+            return AccountOperationResult.Failed("An account operation is already in progress.");
+        if (!restoreCachedSession && PlayerSession.IsSignedIn)
+            return AccountOperationResult.Failed("Sign out before using another account.");
+
+        isChangingSession = true;
+        IAuthenticationService authentication = null;
+        bool succeeded = false;
+        try
+        {
+            await EnsureInitializedAsync();
+            authentication = AuthenticationService.Instance;
+            if (!restoreCachedSession &&
+                (authentication.IsSignedIn || authentication.SessionTokenExists))
+            {
+                authentication.SignOut(clearCredentials: true);
+            }
+
+            AccountOperationResult result = await operation(authentication);
+            succeeded = result.Success;
+            return result;
         }
         catch (Exception exception) when (IsExpectedServiceException(exception))
         {
             return AccountOperationResult.Failed(GetFriendlyError(exception));
         }
+        finally
+        {
+            isChangingSession = false;
+            if (!succeeded)
+            {
+                if (authentication != null && (authentication.IsSignedIn ||
+                    (!restoreCachedSession && authentication.SessionTokenExists)))
+                {
+                    authentication.SignOut(clearCredentials: !restoreCachedSession);
+                }
+                PlayerSession.ReturnToGuest();
+            }
+        }
     }
 
     public static void SignOut()
     {
-        if (UnityServices.State == ServicesInitializationState.Initialized &&
-            AuthenticationService.Instance.IsSignedIn)
+        if (UnityServices.State == ServicesInitializationState.Initialized)
         {
             AuthenticationService.Instance.SignOut(clearCredentials: true);
         }
@@ -459,6 +601,16 @@ public static class AccountAuthenticationService
         return profileData.TryGetValue(ProtectedProfileKey, out var profileItem)
             ? profileItem.Value.GetAs<AccountProfile>()
             : null;
+    }
+
+    private static async Task<bool> HasExistingProfileAsync()
+    {
+        if (await LoadProtectedPlayerProfileAsync() != null)
+            return true;
+
+        HashSet<string> keys = new() { UsernameKey, InGameNameKey };
+        var profileData = await CloudSaveService.Instance.Data.Player.LoadAsync(keys);
+        return profileData.Count > 0;
     }
 
     private static async Task<AccountProfile> TryMigrateLegacyPlayerProfileAsync()
@@ -530,6 +682,13 @@ public static class AccountAuthenticationService
 
     private static string GetFriendlyError(Exception exception)
     {
+        if (exception is CloudCodeException cloudCodeException &&
+            cloudCodeException.Reason == CloudCodeExceptionReason.ScriptError &&
+            cloudCodeException.ToString().Contains(TeacherRegistrationUnavailable, StringComparison.Ordinal))
+        {
+            return TeacherRegistrationUnavailable;
+        }
+
         string message = exception.Message ?? string.Empty;
         string normalizedMessage = message.ToLowerInvariant();
 

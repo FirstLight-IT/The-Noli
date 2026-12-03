@@ -48,6 +48,7 @@ public sealed class ClassroomMenuController : MonoBehaviour
     private int selectedClassroomIndex;
     private readonly List<ClassroomMembership> playerClassrooms = new();
     private int selectedPlayerClassroomIndex;
+    private string playerClassroomNoticeRoomId = string.Empty;
     private string playerClassroomNotice = string.Empty;
     private bool leaveConfirmationPending;
     private string deleteConfirmationRoomId = string.Empty;
@@ -77,6 +78,20 @@ public sealed class ClassroomMenuController : MonoBehaviour
         refreshClassroomsButton.onClick.AddListener(RefreshTeacherClassrooms);
         toggleClassroomStatusButton.onClick.AddListener(ToggleClassroomStatus);
         manageClassroomsBackButton.onClick.AddListener(ShowTeacherOptions);
+        ConfigurePageHeaderAndFooter(
+            myClassroomsRoot,
+            "My Classrooms Title",
+            joinedClassroomCardsRoot,
+            joinedClassroomText,
+            refreshJoinedClassroomsButton,
+            myClassroomsBackButton);
+        ConfigurePageHeaderAndFooter(
+            manageClassroomsRoot,
+            "Manage Classrooms Title",
+            managedClassroomCardsRoot,
+            managedClassroomText,
+            refreshClassroomsButton,
+            manageClassroomsBackButton);
         classroomPanel.SetActive(false);
     }
 
@@ -212,7 +227,8 @@ public sealed class ClassroomMenuController : MonoBehaviour
         }
         catch (System.Exception exception)
         {
-            statusText.SetText(exception.Message);
+            statusText.SetText(ClassroomService.FormatServiceError(
+                exception, "The classroom could not be joined."));
         }
         finally
         {
@@ -238,8 +254,13 @@ public sealed class ClassroomMenuController : MonoBehaviour
 
         isBusy = true;
         SetInteractable(false);
-        statusText.SetText("Loading joined classrooms...");
+        playerClassroomNoticeRoomId = string.Empty;
+        playerClassroomNotice = string.Empty;
+        string loadingMessage = "Loading joined classrooms...";
+        statusText.SetText(loadingMessage);
+        SetFooterText(joinedClassroomText, loadingMessage);
 
+        string footerMessage = string.Empty;
         try
         {
             IReadOnlyList<ClassroomMembership> memberships = await ClassroomService
@@ -247,22 +268,25 @@ public sealed class ClassroomMenuController : MonoBehaviour
             playerClassrooms.Clear();
             playerClassrooms.AddRange(memberships);
             selectedPlayerClassroomIndex = 0;
-            statusText.SetText(playerClassrooms.Count == 0
+            footerMessage = playerClassrooms.Count == 0
                 ? "You have not joined any classrooms yet."
-                : $"{playerClassrooms.Count} joined classroom(s) found.");
+                : $"{playerClassrooms.Count} joined classroom(s).";
+            statusText.SetText(footerMessage);
         }
         catch (System.Exception exception)
         {
             playerClassrooms.Clear();
             selectedPlayerClassroomIndex = 0;
-            statusText.SetText(exception.Message);
+            footerMessage = ClassroomService.FormatServiceError(
+                exception, "Joined classrooms could not be loaded.");
+            statusText.SetText(footerMessage);
         }
         finally
         {
             isBusy = false;
             SetInteractable(true);
             RenderJoinedClassroomCards();
-            RenderJoinedClassroom();
+            RenderJoinedClassroom(footerMessage);
         }
     }
 
@@ -282,7 +306,7 @@ public sealed class ClassroomMenuController : MonoBehaviour
         RenderJoinedClassroom();
     }
 
-    private void RenderJoinedClassroom()
+    private void RenderJoinedClassroom(string footerOverride = null)
     {
         bool hasClassrooms = playerClassrooms.Count > 0;
         previousJoinedClassroomButton.interactable = !isBusy && hasClassrooms &&
@@ -292,18 +316,27 @@ public sealed class ClassroomMenuController : MonoBehaviour
         playJoinedClassroomButton.interactable = !isBusy && hasClassrooms;
         leaveJoinedClassroomButton.interactable = !isBusy && hasClassrooms;
 
-        if (!hasClassrooms)
+        if (!string.IsNullOrWhiteSpace(footerOverride))
         {
-            joinedClassroomText.SetText("No joined classrooms.");
+            SetFooterText(joinedClassroomText, footerOverride);
             return;
         }
 
-        ClassroomMembership membership = playerClassrooms[selectedPlayerClassroomIndex];
-        joinedClassroomText.SetText(
-            $"Classroom {selectedPlayerClassroomIndex + 1} of {playerClassrooms.Count}\n\n" +
-            $"{membership.roomName}\n" +
-            $"Teacher: {membership.teacherInGameName}\n" +
-            $"Status: {membership.status}");
+        if (!hasClassrooms)
+        {
+            SetFooterText(joinedClassroomText, ClassroomService.IsNoInternetConnection()
+                ? ClassroomService.NoInternetConnectionMessage
+                : "You have not joined any classrooms yet.");
+            return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(playerClassroomNotice))
+        {
+            SetFooterText(joinedClassroomText, playerClassroomNotice);
+            return;
+        }
+
+        SetFooterText(joinedClassroomText, $"{playerClassrooms.Count} joined classroom(s).");
     }
 
     private void RenderJoinedClassroomCards()
@@ -313,7 +346,7 @@ public sealed class ClassroomMenuController : MonoBehaviour
             ClassroomMembership room = playerClassrooms[index];
             string details =
                 $"Teacher: {room.teacherInGameName}\nStatus: {room.status}";
-            if (index == selectedPlayerClassroomIndex &&
+            if (room.roomId == playerClassroomNoticeRoomId &&
                 !string.IsNullOrWhiteSpace(playerClassroomNotice))
                 details += $"\n\n{playerClassroomNotice}";
             return (room.roomName,
@@ -340,7 +373,47 @@ public sealed class ClassroomMenuController : MonoBehaviour
         {
             selectedPlayerClassroomIndex = index;
             LeaveJoinedClassroom();
-        });
+        },
+        SubmitJoinedClassroomAnalytics);
+    }
+
+    private async void SubmitJoinedClassroomAnalytics(int index)
+    {
+        if (isBusy || index < 0 || index >= playerClassrooms.Count)
+            return;
+
+        ClassroomMembership membership = playerClassrooms[index];
+        ResetLeaveConfirmation();
+        selectedPlayerClassroomIndex = index;
+        isBusy = true;
+        playerClassroomNoticeRoomId = membership.roomId;
+        playerClassroomNotice = $"Submitting analytics to {membership.roomName}...";
+        SetInteractable(false);
+        RenderJoinedClassroomCards();
+
+        try
+        {
+            ClassroomActionResponse response = await ClassroomProgressSyncService
+                .SubmitSavedProgressAsync(membership.roomId);
+            playerClassroomNotice = !response.success
+                ? response.error
+                : response.newlyUploadedChapters == 0
+                    ? $"Analytics are already up to date for {membership.roomName}."
+                    : $"Analytics submitted to {membership.roomName}.";
+        }
+        catch (System.Exception exception)
+        {
+            playerClassroomNotice = ClassroomService.FormatServiceError(
+                exception, "Classroom analytics could not be submitted.");
+        }
+        finally
+        {
+            isBusy = false;
+            SetInteractable(true);
+            statusText.SetText(playerClassroomNotice);
+            RenderJoinedClassroomCards();
+            RenderJoinedClassroom();
+        }
     }
 
     private async void PlayJoinedClassroom()
@@ -350,6 +423,7 @@ public sealed class ClassroomMenuController : MonoBehaviour
             return;
 
         ClassroomMembership membership = playerClassrooms[selectedPlayerClassroomIndex];
+        playerClassroomNoticeRoomId = membership.roomId;
         playerClassroomNotice = "Checking classroom access...";
         RenderJoinedClassroomCards();
         isBusy = true;
@@ -361,12 +435,15 @@ public sealed class ClassroomMenuController : MonoBehaviour
         }
         catch (System.Exception exception)
         {
-            playerClassroomNotice = exception.Message;
-            statusText.SetText(exception.Message);
+            string error = ClassroomService.FormatServiceError(
+                exception, "Classroom access could not be verified.");
+            playerClassroomNotice = error;
+            statusText.SetText(error);
             Debug.LogError($"Classroom access validation failed: {exception.Message}", this);
             isBusy = false;
             SetInteractable(true);
             RenderJoinedClassroomCards();
+            RenderJoinedClassroom(error);
             return;
         }
 
@@ -420,17 +497,23 @@ public sealed class ClassroomMenuController : MonoBehaviour
         isBusy = true;
         SetInteractable(false);
         statusText.SetText($"Leaving {membership.roomName}...");
+        SetFooterText(joinedClassroomText, $"Leaving {membership.roomName}...");
+        string footerOverride = null;
         try
         {
             await ClassroomService.LeaveAsync(membership.roomId);
             playerClassrooms.RemoveAt(selectedPlayerClassroomIndex);
             selectedPlayerClassroomIndex = Mathf.Clamp(
                 selectedPlayerClassroomIndex, 0, Mathf.Max(0, playerClassrooms.Count - 1));
-            statusText.SetText($"Left {membership.roomName}. Its local save was removed.");
+            footerOverride = $"Left {membership.roomName}. Its local save was removed.";
+            statusText.SetText(footerOverride);
         }
         catch (System.Exception exception)
         {
-            statusText.SetText(exception.Message);
+            footerOverride = ClassroomService.FormatServiceError(
+                exception, "The classroom could not be left.");
+            playerClassroomNotice = footerOverride;
+            statusText.SetText(footerOverride);
         }
         finally
         {
@@ -438,7 +521,7 @@ public sealed class ClassroomMenuController : MonoBehaviour
             ResetLeaveConfirmation();
             SetInteractable(true);
             RenderJoinedClassroomCards();
-            RenderJoinedClassroom();
+            RenderJoinedClassroom(footerOverride);
         }
     }
 
@@ -520,7 +603,10 @@ public sealed class ClassroomMenuController : MonoBehaviour
 
         isBusy = true;
         SetInteractable(false);
-        statusText.SetText("Loading classrooms...");
+        deleteConfirmationRoomId = string.Empty;
+        string loadingMessage = "Loading classrooms...";
+        statusText.SetText(loadingMessage);
+        SetFooterText(managedClassroomText, loadingMessage);
 
         TeacherClassroomListResult result = await ClassroomService
             .GetTeacherClassroomsAsync();
@@ -532,17 +618,20 @@ public sealed class ClassroomMenuController : MonoBehaviour
 
         if (!result.Success)
         {
-            managedClassroomText.SetText("Classrooms could not be loaded.");
-            statusText.SetText(result.Error);
-            RenderManagedClassroom();
+            string error = string.IsNullOrWhiteSpace(result.Error)
+                ? "Classrooms could not be loaded."
+                : result.Error;
+            statusText.SetText(error);
+            RenderManagedClassroom(error);
             return;
         }
 
         teacherClassrooms.AddRange(result.Classrooms);
-        statusText.SetText(teacherClassrooms.Count == 0
+        string summary = teacherClassrooms.Count == 0
             ? "You have not created any classrooms yet."
-            : $"{teacherClassrooms.Count} classroom(s) found.");
-        RenderManagedClassroom();
+            : $"{teacherClassrooms.Count} classroom(s) found.";
+        statusText.SetText(summary);
+        RenderManagedClassroom(summary);
     }
 
     private void ShowPreviousClassroom()
@@ -569,9 +658,12 @@ public sealed class ClassroomMenuController : MonoBehaviour
                 System.StringComparison.Ordinal))
         {
             deleteConfirmationRoomId = room.roomId;
+            string confirmMessage =
+                $"Delete {room.roomName}? Press Confirm Delete to continue.";
             statusText.SetText(
                 $"Delete {room.roomName}? Players will lose access when they next connect. " +
                 "Press Confirm Delete to continue.");
+            SetFooterText(managedClassroomText, confirmMessage);
             RenderManagedClassroomCards();
             return;
         }
@@ -579,6 +671,8 @@ public sealed class ClassroomMenuController : MonoBehaviour
         isBusy = true;
         SetInteractable(false);
         statusText.SetText("Deleting classroom...");
+        SetFooterText(managedClassroomText, "Deleting classroom...");
+        string footerOverride = null;
         try
         {
             room.status = await ClassroomService.SetClassroomStatusAsync(
@@ -586,22 +680,25 @@ public sealed class ClassroomMenuController : MonoBehaviour
             teacherClassrooms.RemoveAt(selectedClassroomIndex);
             selectedClassroomIndex = Mathf.Clamp(selectedClassroomIndex, 0,
                 Mathf.Max(0, teacherClassrooms.Count - 1));
-            statusText.SetText("Classroom deleted. Its historical data was preserved.");
+            footerOverride = "Classroom deleted. Its historical data was preserved.";
+            statusText.SetText(footerOverride);
         }
         catch (System.Exception exception)
         {
-            statusText.SetText(exception.Message);
+            footerOverride = ClassroomService.FormatServiceError(
+                exception, "The classroom could not be deleted.");
+            statusText.SetText(footerOverride);
         }
         finally
         {
             isBusy = false;
             deleteConfirmationRoomId = string.Empty;
             SetInteractable(true);
-            RenderManagedClassroom();
+            RenderManagedClassroom(footerOverride);
         }
     }
 
-    private void RenderManagedClassroom()
+    private void RenderManagedClassroom(string footerOverride = null)
     {
         bool hasClassrooms = teacherClassrooms.Count > 0;
         previousClassroomButton.interactable = !isBusy && hasClassrooms &&
@@ -611,19 +708,19 @@ public sealed class ClassroomMenuController : MonoBehaviour
 
         if (!hasClassrooms)
         {
-            managedClassroomText.SetText("No classrooms created.");
+            SetFooterText(managedClassroomText, !string.IsNullOrWhiteSpace(footerOverride)
+                ? footerOverride
+                : ClassroomService.IsNoInternetConnection()
+                    ? ClassroomService.NoInternetConnectionMessage
+                    : "You have not created any classrooms yet.");
             toggleClassroomStatusButton.interactable = false;
             RenderManagedClassroomCards();
             return;
         }
 
-        ClassroomSummary room = teacherClassrooms[selectedClassroomIndex];
-        managedClassroomText.SetText(
-            $"Classroom {selectedClassroomIndex + 1} of {teacherClassrooms.Count}\n\n" +
-            $"{room.roomName}\n" +
-            $"Join code: {room.joinCode}\n" +
-            $"Status: {room.status}\n" +
-            $"Active students: {room.memberCount}");
+        SetFooterText(managedClassroomText, !string.IsNullOrWhiteSpace(footerOverride)
+            ? footerOverride
+            : $"{teacherClassrooms.Count} classroom(s).");
         toggleClassroomStatusButton.interactable = !isBusy;
         SetButtonLabel(toggleClassroomStatusButton,
             "Delete Classroom");
@@ -707,7 +804,7 @@ public sealed class ClassroomMenuController : MonoBehaviour
         }
     }
 
-    private static void RebuildCards(
+    private void RebuildCards(
         Transform root,
         int count,
         System.Func<int, (string title, string details)> content,
@@ -718,7 +815,8 @@ public sealed class ClassroomMenuController : MonoBehaviour
         System.Func<int, string> primaryLabel,
         System.Action<int> primaryAction,
         System.Func<int, string> secondaryLabel,
-        System.Action<int> secondaryAction)
+        System.Action<int> secondaryAction,
+        System.Action<int> analyticsAction = null)
     {
         if (root == null)
             return;
@@ -734,6 +832,7 @@ public sealed class ClassroomMenuController : MonoBehaviour
             int capturedIndex = index;
             (string title, string details) = content(index);
             Button cardButton = card.GetComponent<Button>();
+            cardButton.interactable = !isBusy;
             Graphic background = cardButton.targetGraphic;
             if (background != null)
                 background.color = index == selectedIndex
@@ -749,21 +848,31 @@ public sealed class ClassroomMenuController : MonoBehaviour
                 texts[1].SetText(details);
 
             Button[] buttons = card.GetComponentsInChildren<Button>(true);
-            if (buttons.Length > 1)
-            {
-                Button primary = buttons[1];
-                primary.onClick.RemoveAllListeners();
-                primary.onClick.AddListener(() => primaryAction(capturedIndex));
-                SetButtonLabel(primary, primaryLabel(capturedIndex));
-            }
-            if (buttons.Length > 2)
-            {
-                Button secondary = buttons[2];
-                secondary.onClick.RemoveAllListeners();
-                secondary.onClick.AddListener(() => secondaryAction(capturedIndex));
-                SetButtonLabel(secondary, secondaryLabel(capturedIndex));
-            }
+            BindCardAction(buttons, "Primary Action Button",
+                () => primaryAction(capturedIndex), primaryLabel(index));
+            BindCardAction(buttons, "Secondary Action Button",
+                () => secondaryAction(capturedIndex), secondaryLabel(index));
+            if (analyticsAction != null)
+                BindCardAction(buttons, "Analytics Button", () => analyticsAction(capturedIndex));
         }
+    }
+
+    private void BindCardAction(
+        Button[] buttons,
+        string objectName,
+        UnityEngine.Events.UnityAction action,
+        string label = null)
+    {
+        Button button = System.Array.Find(
+            buttons, candidate => candidate.gameObject.name == objectName);
+        if (button == null)
+            return;
+
+        button.interactable = !isBusy;
+        button.onClick.RemoveAllListeners();
+        button.onClick.AddListener(action);
+        if (label != null)
+            SetButtonLabel(button, label);
     }
 
     private void SetInteractable(bool interactable)
@@ -791,5 +900,118 @@ public sealed class ClassroomMenuController : MonoBehaviour
         playJoinedClassroomButton.interactable = interactable && playerClassrooms.Count > 0;
         leaveJoinedClassroomButton.interactable = interactable && playerClassrooms.Count > 0;
         myClassroomsBackButton.interactable = interactable;
+    }
+
+    private static void ConfigurePageHeaderAndFooter(
+        GameObject pageRoot,
+        string titleObjectName,
+        Transform cardsRoot,
+        TMP_Text footerText,
+        Button refreshButton,
+        Button backButton)
+    {
+        if (pageRoot == null)
+            return;
+
+        Transform rootTransform = pageRoot.transform;
+        if (rootTransform.Find("Header Row") != null)
+        {
+            if (footerText != null)
+                footerText.gameObject.SetActive(true);
+            return;
+        }
+
+        VerticalLayoutGroup rootLayout = pageRoot.GetComponent<VerticalLayoutGroup>();
+        if (rootLayout != null)
+        {
+            rootLayout.padding = new RectOffset(80, 80, 32, 28);
+            rootLayout.spacing = 16f;
+            rootLayout.childControlWidth = true;
+            rootLayout.childControlHeight = true;
+            rootLayout.childForceExpandWidth = true;
+            rootLayout.childForceExpandHeight = false;
+        }
+
+        Transform titleTransform = rootTransform.Find(titleObjectName);
+        GameObject headerObject = new GameObject("Header Row", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+        Transform headerTransform = headerObject.transform;
+        headerTransform.SetParent(rootTransform, false);
+        headerTransform.SetAsFirstSibling();
+
+        HorizontalLayoutGroup headerLayout = headerObject.GetComponent<HorizontalLayoutGroup>();
+        headerLayout.spacing = 12f;
+        headerLayout.childAlignment = TextAnchor.MiddleLeft;
+        headerLayout.childControlWidth = true;
+        headerLayout.childControlHeight = true;
+        headerLayout.childForceExpandWidth = false;
+        headerLayout.childForceExpandHeight = false;
+
+        LayoutElement headerElement = headerObject.GetComponent<LayoutElement>();
+        headerElement.preferredHeight = 72f;
+        headerElement.flexibleHeight = 0f;
+
+        if (titleTransform != null)
+        {
+            titleTransform.SetParent(headerTransform, false);
+            TMP_Text titleLabel = titleTransform.GetComponent<TMP_Text>();
+            if (titleLabel != null)
+                titleLabel.alignment = TextAlignmentOptions.MidlineLeft;
+            LayoutElement titleElement = GetOrAddLayoutElement(titleTransform.gameObject);
+            titleElement.preferredWidth = -1f;
+            titleElement.preferredHeight = 64f;
+            titleElement.flexibleWidth = 1f;
+            titleElement.flexibleHeight = 0f;
+        }
+
+        ConfigureHeaderButton(refreshButton, headerTransform, 136f);
+        ConfigureHeaderButton(backButton, headerTransform, 112f);
+
+        if (cardsRoot != null)
+        {
+            LayoutElement cardsElement = GetOrAddLayoutElement(cardsRoot.gameObject);
+            cardsElement.flexibleWidth = 1f;
+            cardsElement.flexibleHeight = 1f;
+        }
+
+        if (footerText != null)
+        {
+            footerText.gameObject.SetActive(true);
+            footerText.alignment = TextAlignmentOptions.Center;
+            footerText.transform.SetAsLastSibling();
+            LayoutElement footerElement = GetOrAddLayoutElement(footerText.gameObject);
+            footerElement.preferredHeight = 56f;
+            footerElement.flexibleWidth = 1f;
+            footerElement.flexibleHeight = 0f;
+        }
+    }
+
+    private static void ConfigureHeaderButton(Button button, Transform headerTransform, float width)
+    {
+        if (button == null)
+            return;
+
+        button.transform.SetParent(headerTransform, false);
+        LayoutElement element = GetOrAddLayoutElement(button.gameObject);
+        element.minWidth = width;
+        element.preferredWidth = width;
+        element.minHeight = 44f;
+        element.preferredHeight = 44f;
+        element.flexibleWidth = 0f;
+        element.flexibleHeight = 0f;
+    }
+
+    private static LayoutElement GetOrAddLayoutElement(GameObject target)
+    {
+        LayoutElement element = target.GetComponent<LayoutElement>();
+        return element != null ? element : target.AddComponent<LayoutElement>();
+    }
+
+    private static void SetFooterText(TMP_Text footerText, string message)
+    {
+        if (footerText == null)
+            return;
+
+        footerText.gameObject.SetActive(true);
+        footerText.SetText(message ?? string.Empty);
     }
 }

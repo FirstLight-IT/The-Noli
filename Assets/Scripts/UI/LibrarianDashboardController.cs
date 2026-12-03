@@ -71,6 +71,7 @@ public sealed class LibrarianDashboardController : MonoBehaviour
     [SerializeField] private TMP_Text teacherTableEmptyText;
 
     private readonly List<TeacherReviewRequest> teacherRequests = new();
+    private bool hasLoadedTeacherRequests;
     private readonly List<GlobalChapterAnalyticsAggregate> analyticsChapters = new();
     private int selectedTeacherIndex;
     private int pendingDecision;
@@ -561,26 +562,19 @@ public sealed class LibrarianDashboardController : MonoBehaviour
         TeacherRequestListResult result =
             await LibrarianVerificationService.GetPendingTeachersAsync();
 
-        teacherRequests.Clear();
-        selectedTeacherIndex = 0;
-        pendingDecision = 0;
-        pendingReviewAccountId = string.Empty;
-        pendingReviewDecision = 0;
-
         if (!result.Success)
         {
-            SetBusy(false);
-            SetText(teacherRequestText, "Teacher requests could not be loaded.");
-            SetText(teacherTableEmptyText, "Teacher requests could not be loaded.");
             SetStatusText(result.Error);
-            RenderTeacherRequest();
+            SetBusy(false);
             return;
         }
 
+        teacherRequests.Clear();
         teacherRequests.AddRange(result.Requests);
+        hasLoadedTeacherRequests = true;
+        selectedTeacherIndex = 0;
+        ResetDecision();
         SetBusy(false);
-        SetStatusText(string.Empty);
-        RenderTeacherRequest();
     }
 
     private void ShowPreviousTeacher()
@@ -616,6 +610,10 @@ public sealed class LibrarianDashboardController : MonoBehaviour
         if (teacherRequests.Count == 0 || isBusy)
             return;
 
+        TeacherReviewRequest request = teacherRequests[selectedTeacherIndex];
+        if (!IsTeacherStatus(request, "Pending"))
+            return;
+
         int decision = approve ? 1 : -1;
         if (pendingDecision != decision)
         {
@@ -626,7 +624,6 @@ public sealed class LibrarianDashboardController : MonoBehaviour
             return;
         }
 
-        TeacherReviewRequest request = teacherRequests[selectedTeacherIndex];
         SetBusy(true);
         SetStatusText("Saving review...");
         AccountOperationResult result = await LibrarianVerificationService.ReviewAsync(
@@ -641,15 +638,12 @@ public sealed class LibrarianDashboardController : MonoBehaviour
             return;
         }
 
-        await LoadPendingTeachers();
-        SetStatusText(approve
-            ? "Teacher approved and awaiting email confirmation."
-            : "Teacher request rejected.");
+        ApplyCompletedTeacherReview(request, approve);
     }
 
     private async void ReviewTeacherRequest(TeacherReviewRequest request, bool approve)
     {
-        if (request == null || isBusy)
+        if (isBusy || !IsTeacherStatus(request, "Pending"))
             return;
 
         int decision = approve ? 1 : -1;
@@ -678,10 +672,17 @@ public sealed class LibrarianDashboardController : MonoBehaviour
             return;
         }
 
-        await LoadPendingTeachers();
+        ApplyCompletedTeacherReview(request, approve);
+    }
+
+    private void ApplyCompletedTeacherReview(TeacherReviewRequest request, bool approve)
+    {
+        request.teacherVerificationStatus = approve ? "AwaitingEmailConfirmation" : "Rejected";
+        ResetDecision();
         SetStatusText(approve
             ? "Teacher approved and awaiting email confirmation."
             : "Teacher request declined.");
+        SetBusy(false);
     }
 
     private void ResetDecision()
@@ -701,6 +702,8 @@ public sealed class LibrarianDashboardController : MonoBehaviour
         }
 
         bool hasRequests = teacherRequests.Count > 0;
+        bool canReview = !isBusy && hasRequests &&
+                         IsTeacherStatus(teacherRequests[selectedTeacherIndex], "Pending");
         if (previousTeacherButton != null)
             previousTeacherButton.interactable = !isBusy && hasRequests && selectedTeacherIndex > 0;
         if (nextTeacherButton != null)
@@ -709,9 +712,9 @@ public sealed class LibrarianDashboardController : MonoBehaviour
                                              selectedTeacherIndex + 1 < teacherRequests.Count;
         }
         if (approveTeacherButton != null)
-            approveTeacherButton.interactable = !isBusy && hasRequests;
+            approveTeacherButton.interactable = canReview;
         if (rejectTeacherButton != null)
-            rejectTeacherButton.interactable = !isBusy && hasRequests;
+            rejectTeacherButton.interactable = canReview;
 
         if (!hasRequests)
         {
@@ -739,16 +742,14 @@ public sealed class LibrarianDashboardController : MonoBehaviour
                 pendingCount++;
             else if (IsTeacherStatus(request, "Rejected"))
                 declinedCount++;
-            else
+            else if (IsTeacherStatus(request, "AwaitingEmailConfirmation") ||
+                     IsTeacherStatus(request, "Verified"))
                 approvedCount++;
         }
 
-        SetText(pendingRequestCountText,
-            $"<size=34><b>{pendingCount}</b></size>\n<size=14>PENDING REQUESTS</size>");
-        SetText(approvedAccountCountText,
-            $"<size=34><b>{approvedCount}</b></size>\n<size=14>APPROVED ACCOUNTS</size>");
-        SetText(declinedRequestCountText,
-            $"<size=34><b>{declinedCount}</b></size>\n<size=14>DECLINED REQUESTS</size>");
+        SetTeacherRequestCount(pendingRequestCountText, pendingCount, "PENDING REQUESTS");
+        SetTeacherRequestCount(approvedAccountCountText, approvedCount, "APPROVED ACCOUNTS");
+        SetTeacherRequestCount(declinedRequestCountText, declinedCount, "DECLINED REQUESTS");
 
         if (pendingRequestsTabBackground != null)
             pendingRequestsTabBackground.color = showAllTeacherRequests
@@ -791,7 +792,8 @@ public sealed class LibrarianDashboardController : MonoBehaviour
         if (teacherTableEmptyText != null)
         {
             bool hasStatusMessage = !string.IsNullOrWhiteSpace(dashboardStatusMessage);
-            teacherTableEmptyText.gameObject.SetActive(hasStatusMessage || visibleCount == 0);
+            teacherTableEmptyText.gameObject.SetActive(hasStatusMessage ||
+                                                       (hasLoadedTeacherRequests && visibleCount == 0));
             teacherTableEmptyText.SetText(hasStatusMessage
                 ? dashboardStatusMessage
                 : showAllTeacherRequests
@@ -800,6 +802,12 @@ public sealed class LibrarianDashboardController : MonoBehaviour
         }
 
         ResizeTeacherApplicationsPanel(visibleCount);
+    }
+
+    private void SetTeacherRequestCount(TMP_Text text, int count, string label)
+    {
+        string value = hasLoadedTeacherRequests ? count.ToString() : "-";
+        SetText(text, $"<size=34><b>{value}</b></size>\n<size=14>{label}</size>");
     }
 
     private void ResizeTeacherApplicationsPanel(int visibleRequestCount)

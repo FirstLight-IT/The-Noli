@@ -34,6 +34,13 @@ public class PlayerMovement : MonoBehaviour
     private float lastWalkTime;
     private int nextFootstep;
 
+#if UNITY_STANDALONE_WIN
+    private const float MinimumShortStepDistance = 0.08f;
+    private bool trackingZaguanWalk;
+    private bool playedZaguanFootstep;
+    private Vector2 zaguanWalkStart;
+#endif
+
     private Rigidbody2D rb;
     private Vector2 inputMovement;
     private Vector2 movementDirection;
@@ -97,6 +104,11 @@ public class PlayerMovement : MonoBehaviour
         if (footsteps == null || footstepClips == null || footstepClips.Length == 0)
             return;
 
+        bool movementBlocked = IsMovementBlocked() || MinigameTransitionController.IsTransitionActive;
+#if UNITY_STANDALONE_WIN
+        FinishShortZaguanStep(movementBlocked);
+#endif
+
         AnimatorStateInfo state = animator.GetCurrentAnimatorStateInfo(0);
         if (state.fullPathHash != WalkingState)
         {
@@ -108,21 +120,66 @@ public class PlayerMovement : MonoBehaviour
         float previousTime = walkTime < lastWalkTime ? 0f : lastWalkTime;
         lastWalkTime = walkTime;
 
-        if (IsMovementBlocked() || MinigameTransitionController.IsTransitionActive ||
-            Vector2.Dot(rb.linearVelocity, movementDirection) <= 0.1f)
+        if (movementBlocked || Vector2.Dot(rb.linearVelocity, movementDirection) <= 0.1f)
         {
             return;
         }
 
         if (CrossedFootPlant(previousTime, walkTime, FirstFootPlant) ||
             CrossedFootPlant(previousTime, walkTime, SecondFootPlant))
-        {
-            AudioClip clip = footstepClips[nextFootstep];
-            if (clip != null)
-                footsteps.PlayOneShot(clip);
+            PlayFootstep();
+    }
 
-            nextFootstep = (nextFootstep + 1) % footstepClips.Length;
+#if UNITY_STANDALONE_WIN
+    private void FinishShortZaguanStep(bool movementBlocked)
+    {
+        bool moving = movementDirection != Vector2.zero;
+        if (!moving && !trackingZaguanWalk)
+            return;
+
+        if (movementBlocked || !RoomArea.HasPlayerInside("zaguan"))
+        {
+            trackingZaguanWalk = false;
+            return;
         }
+
+        if (moving)
+        {
+            if (!trackingZaguanWalk)
+            {
+                trackingZaguanWalk = true;
+                playedZaguanFootstep = false;
+                zaguanWalkStart = rb.position;
+            }
+
+            return;
+        }
+
+        trackingZaguanWalk = false;
+        // A tap can end before the first animated foot plant. Play the landing
+        // as the character settles into idle, provided the body actually moved.
+        if (!playedZaguanFootstep &&
+            (rb.position - zaguanWalkStart).sqrMagnitude >= MinimumShortStepDistance * MinimumShortStepDistance)
+        {
+            PlayFootstep();
+        }
+    }
+#endif
+
+    private void PlayFootstep()
+    {
+        AudioClip clip = footstepClips[nextFootstep];
+        nextFootstep = (nextFootstep + 1) % footstepClips.Length;
+        if (clip == null)
+            return;
+
+#if UNITY_STANDALONE_WIN
+        float volumeScale = RoomArea.HasPlayerInside("zaguan") ? 2f : 1f;
+        footsteps.PlayOneShot(clip, volumeScale);
+        playedZaguanFootstep = true;
+#else
+        footsteps.PlayOneShot(clip);
+#endif
     }
 
     private static bool CrossedFootPlant(float previousTime, float walkTime, float footPlant)
@@ -133,6 +190,9 @@ public class PlayerMovement : MonoBehaviour
     private void OnDisable()
     {
         lastWalkTime = 0f;
+#if UNITY_STANDALONE_WIN
+        trackingZaguanWalk = false;
+#endif
         if (footsteps != null)
             footsteps.Stop();
     }

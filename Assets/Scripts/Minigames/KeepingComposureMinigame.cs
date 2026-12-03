@@ -29,9 +29,7 @@ public sealed class KeepingComposureMinigame : MonoBehaviour
     [SerializeField] private RectTransform provocationMarker;
     [SerializeField] private RectTransform composureZone;
     [SerializeField] private Image composureZoneImage;
-    [SerializeField] private Image provocationMarkerImage;
     [SerializeField] private Slider composureMeter;
-    [SerializeField] private TMP_Text composureValueText;
     [SerializeField] private TMP_Text instructionText;
     [SerializeField] private TMP_Text provocationText;
     [SerializeField] private TMP_Text feedbackText;
@@ -63,6 +61,7 @@ public sealed class KeepingComposureMinigame : MonoBehaviour
 
     private const float ProvocationLineSeconds = 4.6f;
     private const float ControlledFeedbackSeconds = 0.8f;
+    private const float ReferenceTrackHeight = 520f;
 
     private System.Random random;
     private float composure;
@@ -200,7 +199,7 @@ public sealed class KeepingComposureMinigame : MonoBehaviour
             maximumSpeed);
 
         float range = GetVerticalRange(composureZone);
-        float nextY = composureZone.anchoredPosition.y + composureVelocity * deltaTime;
+        float nextY = composureZone.anchoredPosition.y + composureVelocity * TrackScale * deltaTime;
         if (nextY > range)
         {
             nextY = range;
@@ -221,7 +220,7 @@ public sealed class KeepingComposureMinigame : MonoBehaviour
     {
         decisionRemaining -= deltaTime;
         float currentY = provocationMarker.anchoredPosition.y;
-        float nextY = Mathf.MoveTowards(currentY, provocationDestination, provocationSpeed * deltaTime);
+        float nextY = Mathf.MoveTowards(currentY, provocationDestination, provocationSpeed * TrackScale * deltaTime);
         provocationMarker.anchoredPosition = new Vector2(0f, nextY);
 
         if (decisionRemaining <= 0f || Mathf.Approximately(nextY, provocationDestination))
@@ -269,8 +268,10 @@ public sealed class KeepingComposureMinigame : MonoBehaviour
 
     private float GetVerticalRange(RectTransform item)
     {
-        return Mathf.Max(0f, (temperTrack.rect.height - item.rect.height) * 0.5f - trackPadding);
+        return Mathf.Max(0f, (temperTrack.rect.height - item.rect.height) * 0.5f - trackPadding * TrackScale);
     }
+
+    private float TrackScale => temperTrack.rect.height / ReferenceTrackHeight;
 
     private void UpdateDialogue(float deltaTime)
     {
@@ -296,19 +297,13 @@ public sealed class KeepingComposureMinigame : MonoBehaviour
     {
         composureMeter.value = composure;
         int percentage = Mathf.RoundToInt(composure * 100f);
-        if (composureValueText != null)
-            composureValueText.text = $"{percentage}%";
         damasoVisual?.ShowComposure(percentage);
         ibarraVisual?.ShowComposure(percentage);
 
         if (composureZoneImage != null)
             composureZoneImage.color = contained
-                ? new Color(0.20f, 0.82f, 0.68f, 0.82f)
-                : new Color(0.16f, 0.55f, 0.53f, 0.68f);
-        if (provocationMarkerImage != null)
-            provocationMarkerImage.color = contained
-                ? new Color(0.92f, 0.58f, 0.22f)
-                : new Color(0.88f, 0.22f, 0.18f);
+                ? new Color32(113, 149, 156, 221)
+                : new Color32(109, 126, 144, 187);
 
         if (feedbackText != null && controlledRemaining >= ControlledFeedbackSeconds)
             feedbackText.text = usesFilipino ? "Mahinahon." : "Composed.";
@@ -353,10 +348,19 @@ public sealed class KeepingComposureMinigame : MonoBehaviour
         if (resultTitleText != null)
             resultTitleText.text = usesFilipino ? "PANATILIHIN ANG HINAHON" : "KEEPING COMPOSURE";
         if (resultBodyText != null)
-            resultBodyText.text = usesFilipino
-                ? "Panatilihin ang tukso sa loob ng iyong kontrol.\n\n" + MinigameInputLabels.StartPrompt(usesFilipino)
-                : "Keep the bait inside your control.\n\n" + MinigameInputLabels.StartPrompt(usesFilipino);
+            resultBodyText.text = GetControlInstruction() + "\n\n" + MinigameInputLabels.StartPrompt(usesFilipino);
         SetActionButtonLabel("START");
+    }
+
+    private string GetControlInstruction()
+    {
+        return (usesFilipino, MinigameInputLabels.UsesTouch) switch
+        {
+            (true, true) => "Pindutin nang matagal ang asul na smiley para itaas ang bar. Panatilihin ang gintong smiley sa loob nito.",
+            (true, false) => "Pindutin nang matagal ang Space, W, o ↑ para itaas ang bar. Panatilihin ang gintong smiley sa loob nito.",
+            (false, true) => "Hold the blue smiley button to raise the bar. Keep the gold smiley inside it.",
+            _ => "Hold Space, W, or Up Arrow to raise the bar. Keep the gold smiley inside it."
+        };
     }
 
     private void ReturnToConversation()

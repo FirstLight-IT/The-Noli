@@ -8,6 +8,10 @@ using UnityEngine.UI;
 
 public sealed class SocialInterruptionMinigame : MonoBehaviour
 {
+    private const float ChordFeedbackSeconds = 0.4f;
+    private static readonly Color32 HitFrameSuccessColor = new Color32(156, 200, 102, 255);
+    private static readonly Color32 HitFrameFailureColor = new Color32(216, 92, 81, 255);
+
     [Header("Song Settings")]
     [SerializeField, Min(1)] private int chordsToWin = 5;
     [SerializeField, Min(50f)] private float chordSpeed = 230f;
@@ -25,6 +29,7 @@ public sealed class SocialInterruptionMinigame : MonoBehaviour
     [SerializeField] private TMP_Text instructionText;
     [SerializeField] private TMP_Text feedbackText;
     [SerializeField] private GameObject resultPanel;
+    [SerializeField] private TMP_Text resultTitleText;
     [SerializeField] private TMP_Text resultText;
     [SerializeField] private Button playAgainButton;
     [SerializeField] private TMP_Text qButtonLabel;
@@ -42,11 +47,13 @@ public sealed class SocialInterruptionMinigame : MonoBehaviour
     [SerializeField] private UnityEvent onGameCompleted;
 
     private AudioVolumeSource resultAudio;
+    private Image hitFrameImage;
+    private Color hitFrameIdleColor;
+    private float hitFrameFeedbackUntil;
 
     private readonly HashSet<RhythmInput> chordPresses = new HashSet<RhythmInput>();
     private System.Random random;
     private RectTransform activeChord;
-    private TMP_Text[] activeLabels;
     private RhythmInput firstInput;
     private RhythmInput secondInput;
     private int completedChords;
@@ -73,6 +80,10 @@ public sealed class SocialInterruptionMinigame : MonoBehaviour
             return;
         }
 
+        hitFrameImage = hitFrame.GetComponent<Image>();
+        if (hitFrameImage != null)
+            hitFrameIdleColor = hitFrameImage.color;
+
         random = new System.Random();
         if (qButtonLabel != null)
             qButtonLabel.text = MinigameInputLabels.Q;
@@ -88,6 +99,9 @@ public sealed class SocialInterruptionMinigame : MonoBehaviour
     {
         if (!isConfigured)
             return;
+
+        if (hitFrameFeedbackUntil > 0f && Time.unscaledTime >= hitFrameFeedbackUntil)
+            ResetHitFrameColor();
 
         if (waitingForStart)
         {
@@ -154,13 +168,12 @@ public sealed class SocialInterruptionMinigame : MonoBehaviour
         chordActive = false;
         gameComplete = false;
         chordPresses.Clear();
+        ResetHitFrameColor();
         if (resultPanel != null)
             resultPanel.SetActive(false);
         if (instructionText != null)
-            instructionText.text = MinigameInputLabels.UsesTouch
-                ? "Tap both shown buttons together when the pair is inside the frame."
-                : "Press both keys together — arrows or WASD — inside the frame";
-        SetFeedback(string.Empty, Color.white);
+            instructionText.text = GetControlInstruction();
+        SetFeedback(string.Empty);
         RefreshChordCount();
     }
 
@@ -218,15 +231,15 @@ public sealed class SocialInterruptionMinigame : MonoBehaviour
         activeChord.name = $"Moving Chord ({firstInput} + {secondInput})";
         activeChord.gameObject.SetActive(true);
         activeChord.anchoredPosition = new Vector2(0f, -noteContainer.rect.height * 0.5f - 65f);
-        activeLabels = activeChord.GetComponentsInChildren<TMP_Text>(true);
-        if (activeLabels.Length >= 2)
+        TMP_Text[] noteLabels = activeChord.GetComponentsInChildren<TMP_Text>(true);
+        if (noteLabels.Length >= 2)
         {
-            activeLabels[0].text = GetLabel(firstInput);
-            activeLabels[1].text = GetLabel(secondInput);
+            noteLabels[0].text = GetLabel(firstInput);
+            noteLabels[1].text = GetLabel(secondInput);
         }
 
         chordActive = true;
-        SetFeedback(string.Empty, Color.white);
+        SetFeedback(string.Empty);
         RefreshChordCount();
     }
 
@@ -255,13 +268,12 @@ public sealed class SocialInterruptionMinigame : MonoBehaviour
         chordActive = false;
         chordPresses.Clear();
         receivedPressCount = 0;
-        Color resultColor = succeeded
-            ? new Color(0.12f, 0.48f, 0.25f)
-            : new Color(0.78f, 0.08f, 0.10f);
-        SetChordColor(resultColor, !succeeded);
-        SetFeedback(message, succeeded
-            ? new Color(0.42f, 0.86f, 0.55f)
-            : new Color(0.95f, 0.38f, 0.36f));
+        if (hitFrameImage != null)
+        {
+            hitFrameImage.color = succeeded ? HitFrameSuccessColor : HitFrameFailureColor;
+            hitFrameFeedbackUntil = Time.unscaledTime + ChordFeedbackSeconds;
+        }
+        SetFeedback(message);
         playerVisual?.PlayReaction(result);
         npcVisual?.PlayReaction(result);
 
@@ -269,8 +281,7 @@ public sealed class SocialInterruptionMinigame : MonoBehaviour
         {
             GameObject resolvedChord = activeChord.gameObject;
             activeChord = null;
-            activeLabels = null;
-            StartCoroutine(DestroyAfterRealtime(resolvedChord, 0.4f));
+            StartCoroutine(DestroyAfterRealtime(resolvedChord, ChordFeedbackSeconds));
         }
 
         if (succeeded)
@@ -279,9 +290,7 @@ public sealed class SocialInterruptionMinigame : MonoBehaviour
         if (completedChords >= chordsToWin)
         {
             gameComplete = true;
-            resultPanel.SetActive(true);
-            resultText.text = "Congratulations!\nYou handled every prompt.\n\n" + MinigameInputLabels.ReturnPrompt();
-            SetActionButtonLabel("RETURN");
+            ShowResultCard("Congratulations!", "You handled every prompt.\n\n" + MinigameInputLabels.ReturnPrompt(), "RETURN");
             onGameCompleted?.Invoke();
         }
         else
@@ -295,11 +304,27 @@ public sealed class SocialInterruptionMinigame : MonoBehaviour
     {
         waitingForStart = true;
         gameComplete = false;
+        ShowResultCard("SOCIAL INTERRUPTION",
+            GetControlInstruction() + "\n\n" + MinigameInputLabels.StartPrompt(), "START");
+    }
+
+    private static string GetControlInstruction()
+    {
+        string actionKeys = $"{MinigameInputLabels.Q}/{MinigameInputLabels.E}";
+        return MinigameInputLabels.UsesTouch
+            ? $"Tap both shown buttons together when the notes reach the hit zone. Use the arrows and {actionKeys}."
+            : $"Press both shown keys together when the notes reach the hit zone. Use the arrow keys or WASD, plus {actionKeys}.";
+    }
+
+    private void ShowResultCard(string title, string body, string action)
+    {
         if (resultPanel != null)
             resultPanel.SetActive(true);
+        if (resultTitleText != null)
+            resultTitleText.text = title;
         if (resultText != null)
-            resultText.text = "SOCIAL INTERRUPTION\n\n" + MinigameInputLabels.StartPrompt();
-        SetActionButtonLabel("START");
+            resultText.text = resultTitleText != null ? body : title + "\n\n" + body;
+        SetActionButtonLabel(action);
     }
 
     private void ReturnToConversation()
@@ -339,16 +364,11 @@ public sealed class SocialInterruptionMinigame : MonoBehaviour
 
     private float HitFrameY => noteContainer.InverseTransformPoint(hitFrame.position).y;
 
-    private void SetChordColor(Color color, bool failed)
+    private void ResetHitFrameColor()
     {
-        if (activeChord == null)
-            return;
-        foreach (Image image in activeChord.GetComponentsInChildren<Image>(true))
-            image.color = color;
-        if (activeLabels == null)
-            return;
-        foreach (TMP_Text label in activeLabels)
-            label.color = failed ? new Color(1f, 0.72f, 0.72f) : Color.white;
+        hitFrameFeedbackUntil = 0f;
+        if (hitFrameImage != null)
+            hitFrameImage.color = hitFrameIdleColor;
     }
 
     private void ClearActiveChord()
@@ -364,12 +384,11 @@ public sealed class SocialInterruptionMinigame : MonoBehaviour
             chordCountText.text = $"CHORD {Mathf.Min(completedChords + 1, chordsToWin)} / {chordsToWin}";
     }
 
-    private void SetFeedback(string message, Color color)
+    private void SetFeedback(string message)
     {
         if (feedbackText == null)
             return;
         feedbackText.text = message;
-        feedbackText.color = color;
     }
 
     private static string GetLabel(RhythmInput input)

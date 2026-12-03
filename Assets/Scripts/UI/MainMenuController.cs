@@ -19,15 +19,53 @@ public sealed class MainMenuController : MonoBehaviour
     [SerializeField] private string newGameChapterId = "chapter_1";
     [SerializeField] private RectTransform loadingLogo;
 
+    private static bool openChapterSelectionOnLoad;
     private bool isLoading;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetChapterSelectionRequest()
+    {
+        openChapterSelectionOnLoad = false;
+    }
+
+    public static void RequestChapterSelectionOnLoad()
+    {
+        openChapterSelectionOnLoad = true;
+    }
 
     private void Start()
     {
         InstallButtonFeedback();
         PlayerSession.Changed += RefreshButtons;
-        if (!SaveGameManager.UseNormalSaveScope(out string error))
+
+        bool showChapterSelection = openChapterSelectionOnLoad;
+        openChapterSelectionOnLoad = false;
+        if ((!showChapterSelection || !TryShowCompletedSaveChapterSelection()) &&
+            !SaveGameManager.UseNormalSaveScope(out string error))
+        {
             Debug.LogError(error, this);
+        }
+
         RefreshButtons();
+    }
+
+    private bool TryShowCompletedSaveChapterSelection()
+    {
+        if (chapterSelectionMenuController == null)
+        {
+            Debug.LogError("The Chapter Selection Menu Controller is not assigned.", this);
+            return false;
+        }
+
+        string error;
+        bool shown = SaveGameManager.IsUsingClassroomSave
+            ? chapterSelectionMenuController.ShowForCurrentClassroom(ReturnFromClassroomChapterSelection, out error)
+            : chapterSelectionMenuController.ShowForSlot(SaveGameManager.ActiveSlotNumber, null, out error);
+
+        if (!shown)
+            Debug.LogError($"Chapter selection failed: {error}", this);
+
+        return shown;
     }
 
     private void InstallButtonFeedback()

@@ -7,6 +7,7 @@ using UnityEngine;
 public sealed class SittableChair : MonoBehaviour, IInteractable
 {
     private const string CharacterSeatPointName = "SeatPoint";
+    private const string NorthCharacterSeatPointName = "SeatPointNorth";
     private static readonly int IsSittingHash = Animator.StringToHash("isSitting");
     private static readonly int IsWalkingHash = Animator.StringToHash("isWalking");
     private static readonly int LastInputXHash = Animator.StringToHash("lastInputX");
@@ -20,7 +21,7 @@ public sealed class SittableChair : MonoBehaviour, IInteractable
     [Header("Orientation")]
     [Tooltip("The chair artwork and anchors that should be mirrored together.")]
     [SerializeField] private Transform mirrorRoot;
-    [Tooltip("Mirrors the chair, seat point, exit point, and sitting direction without flipping the character.")]
+    [Tooltip("Mirrors the chair, its anchors, the seated facing, and the selected occupant seat point's X offset.")]
     [SerializeField] private bool mirrorChair;
 
     [Header("Chair Layers")]
@@ -52,6 +53,7 @@ public sealed class SittableChair : MonoBehaviour, IInteractable
     private NPCMover occupantNPCMover;
     private PlayerMovement occupantPlayerMovement;
     private Animator occupantAnimator;
+    private NPCFacingDirection occupantSittingFacing;
     private bool npcMoverWasEnabled;
     private bool playerMovementWasEnabled;
     private int occupantMaximumRelativeOrder;
@@ -133,10 +135,11 @@ public sealed class SittableChair : MonoBehaviour, IInteractable
             return false;
         }
 
+        occupantSittingFacing = SittingFacing;
         occupantNPCMover?.Stop();
         if (occupantNPCMover != null)
         {
-            occupantNPCMover.SetRestingFacing(GetEffectiveSittingFacing());
+            occupantNPCMover.SetRestingFacing(occupantSittingFacing);
             occupantNPCMover.SetSitting(true);
             npcMoverWasEnabled = occupantNPCMover.enabled;
             occupantNPCMover.enabled = false;
@@ -212,7 +215,17 @@ public sealed class SittableChair : MonoBehaviour, IInteractable
         }
 
         if (IsOccupied)
+        {
+            NPCFacingDirection facing = SittingFacing;
+            if (occupantSittingFacing != facing)
+            {
+                occupantSittingFacing = facing;
+                occupantNPCMover?.SetRestingFacing(facing);
+                ApplyAnimatorFacing();
+            }
+
             SnapOccupant();
+        }
 
         ApplyLayering();
     }
@@ -231,7 +244,7 @@ public sealed class SittableChair : MonoBehaviour, IInteractable
         Vector3 targetRootPosition = seatAnchor.position;
         if (occupantSeatPoint != null)
         {
-            Vector3 seatPointOffset = occupantSeatPoint.position - occupant.position;
+            Vector3 seatPointOffset = GetCharacterSeatPointPosition(occupant, occupantSeatPoint) - occupant.position;
             targetRootPosition -= seatPointOffset;
         }
 
@@ -245,15 +258,35 @@ public sealed class SittableChair : MonoBehaviour, IInteractable
         occupantBody.angularVelocity = 0f;
     }
 
-    private static Transform FindCharacterSeatPoint(Transform characterRoot)
+    public Vector3 GetCharacterSeatPointPosition(Transform characterRoot, Transform seatPoint)
     {
+        bool seatedFacingEast = SittingFacing is NPCFacingDirection.SouthEast or NPCFacingDirection.NorthEast;
+        bool authoredFacingEast = characterRoot.TryGetComponent(out NPCSeatAssignment assignment) &&
+            assignment.IsSeatPointAuthoredFacingEast(seatPoint.name == NorthCharacterSeatPointName);
+        if (seatedFacingEast == authoredFacingEast)
+            return seatPoint.position;
+
+        Vector3 localSeatPoint = characterRoot.InverseTransformPoint(seatPoint.position);
+        localSeatPoint.x = -localSeatPoint.x;
+        return characterRoot.TransformPoint(localSeatPoint);
+    }
+
+    public Transform FindCharacterSeatPoint(Transform characterRoot)
+    {
+        Transform defaultSeatPoint = null;
         foreach (Transform child in characterRoot.GetComponentsInChildren<Transform>(true))
         {
-            if (child != characterRoot && child.name == CharacterSeatPointName)
+            if (child == characterRoot)
+                continue;
+
+            if (backFacingChair && child.name == NorthCharacterSeatPointName)
                 return child;
+
+            if (defaultSeatPoint == null && child.name == CharacterSeatPointName)
+                defaultSeatPoint = child;
         }
 
-        return null;
+        return defaultSeatPoint;
     }
 
     private void CacheOccupantSorting()
@@ -489,7 +522,7 @@ public sealed class SittableChair : MonoBehaviour, IInteractable
         if (occupantAnimator == null)
             return;
 
-        Vector2 facing = GetFacingVector(GetEffectiveSittingFacing());
+        Vector2 facing = GetFacingVector(occupantSittingFacing);
         if (HasAnimatorParameter(occupantAnimator, LastInputXHash, AnimatorControllerParameterType.Float))
             occupantAnimator.SetFloat(LastInputXHash, facing.x);
         if (HasAnimatorParameter(occupantAnimator, LastInputYHash, AnimatorControllerParameterType.Float))

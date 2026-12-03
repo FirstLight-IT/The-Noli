@@ -4,6 +4,8 @@ const { DataApi } = require("@unity-services/cloud-save-1.4");
 
 const PROFILE_KEY = "account_profile";
 const TEACHER_REQUEST_STATUS_KEY = "teacher_request_status";
+const TEACHER_STATUSES = ["Pending", "AwaitingEmailConfirmation", "Verified", "Rejected"];
+const PAGE_SIZE = 100;
 
 module.exports = async ({ context }) => {
   const cloudSave = new DataApi(context);
@@ -21,54 +23,33 @@ module.exports = async ({ context }) => {
     throw new Error("Only a verified Librarian may view Teacher requests.");
   }
 
-  const statuses = [
-    "Pending",
-    "AwaitingEmailConfirmation",
-    "Verified",
-    "Rejected"
-  ];
-  const resultByAccountId = new Map();
-  for (const status of statuses) {
-    const results = await queryByStatus(cloudSave, context.projectId, status);
-    for (const result of results) {
-      const accountId = result.id || result.playerId;
-      if (accountId) {
-        resultByAccountId.set(accountId, result);
+  const requestsByAccountId = new Map();
+  for (const status of TEACHER_STATUSES) {
+    for (let offset = 0; ; offset += PAGE_SIZE) {
+      const results = await queryByStatus(cloudSave, context.projectId, status, offset);
+      for (const result of results) {
+        const accountId = result.id || result.playerId;
+        const profile = result.data?.find(item => item.key === PROFILE_KEY)?.value;
+        if (accountId && profile?.role === "Teacher" &&
+            TEACHER_STATUSES.includes(profile.teacherVerificationStatus)) {
+          requestsByAccountId.set(accountId, {
+            accountId,
+            username: profile.username,
+            inGameName: profile.inGameName,
+            fullName: profile.fullName,
+            schoolEmail: profile.schoolEmail,
+            teacherVerificationStatus: profile.teacherVerificationStatus,
+            submittedAtUtc: profile.createdAtUtc || ""
+          });
+        }
+      }
+      if (results.length < PAGE_SIZE) {
+        break;
       }
     }
   }
 
-  const results = Array.from(resultByAccountId.values());
-  const requests = [];
-
-  for (const result of results) {
-    const targetAccountId = result.id || result.playerId;
-    if (!targetAccountId) {
-      continue;
-    }
-
-    const profile = await loadProfile(
-      cloudSave,
-      context.projectId,
-      targetAccountId
-    );
-
-    if (
-      profile &&
-      profile.role === "Teacher" &&
-      typeof profile.teacherVerificationStatus === "string"
-    ) {
-      requests.push({
-        accountId: targetAccountId,
-        username: profile.username,
-        inGameName: profile.inGameName,
-        fullName: profile.fullName,
-        schoolEmail: profile.schoolEmail,
-        teacherVerificationStatus: profile.teacherVerificationStatus,
-        submittedAtUtc: profile.createdAtUtc || ""
-      });
-    }
-  }
+  const requests = Array.from(requestsByAccountId.values());
 
   requests.sort((left, right) =>
     String(right.submittedAtUtc).localeCompare(String(left.submittedAtUtc))
@@ -76,7 +57,7 @@ module.exports = async ({ context }) => {
   return { requests };
 };
 
-async function queryByStatus(cloudSave, projectId, status) {
+async function queryByStatus(cloudSave, projectId, status, offset) {
   const query = {
     fields: [
       {
@@ -86,8 +67,9 @@ async function queryByStatus(cloudSave, projectId, status) {
         value: status
       }
     ],
-    returnKeys: [TEACHER_REQUEST_STATUS_KEY],
-    limit: 100
+    returnKeys: [PROFILE_KEY],
+    offset,
+    limit: PAGE_SIZE
   };
 
   const response = await cloudSave.queryProtectedPlayerData(projectId, query);

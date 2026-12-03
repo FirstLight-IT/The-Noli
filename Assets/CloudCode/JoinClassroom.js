@@ -29,7 +29,9 @@ module.exports = async ({ params, context, logger }) => {
     return failed("Only accounts with Player access may join classrooms.");
   }
 
-  const roomId = await loadPrivateCustomValue(
+  const settings = (await loadClassroomSettings(cloudSave, context.projectId))?.value || {};
+  const currentRoomId = Object.keys(settings).find(id => settings[id].joinCode === joinCode);
+  const roomId = currentRoomId || await loadPrivateCustomValue(
     cloudSave,
     context.projectId,
     codeEntityId(joinCode),
@@ -48,6 +50,11 @@ module.exports = async ({ params, context, logger }) => {
   if (!room || room.status !== "Active") {
     return failed("This classroom is not currently accepting members.");
   }
+
+  if ((settings[roomId]?.joinCode || room.joinCode) !== joinCode) {
+    return failed("No classroom was found for that code.");
+  }
+  const roomName = settings[roomId]?.roomName || room.roomName;
 
   const savedMemberships = await loadProtectedValue(
     cloudSave,
@@ -68,12 +75,12 @@ module.exports = async ({ params, context, logger }) => {
   const now = new Date().toISOString();
   const membership = existingMembership || {
     roomId,
-    roomName: room.roomName,
+    roomName,
     teacherAccountId: room.teacherAccountId,
     teacherInGameName: room.teacherInGameName,
     joinedAtUtc: now
   };
-  membership.roomName = room.roomName;
+  membership.roomName = roomName;
   membership.teacherInGameName = room.teacherInGameName;
   membership.status = "Active";
   membership.leftAtUtc = "";
@@ -114,7 +121,7 @@ module.exports = async ({ params, context, logger }) => {
     error: "",
     membership: {
       roomId,
-      roomName: room.roomName,
+      roomName,
       teacherAccountId: room.teacherAccountId,
       teacherInGameName: room.teacherInGameName,
       status: membership.status,
@@ -150,6 +157,16 @@ function codeEntityId(code) {
 
 function clean(value) {
   return typeof value === "string" ? value.trim() : "";
+}
+
+async function loadClassroomSettings(cloudSave, projectId) {
+  try {
+    const response = await cloudSave.getPrivateCustomItems(projectId, "classroom-settings");
+    return response.data.results.find(item => item.key === "rooms");
+  } catch (error) {
+    if (error.response?.status === 404) return undefined;
+    throw error;
+  }
 }
 
 module.exports.params = {

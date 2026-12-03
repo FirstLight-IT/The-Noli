@@ -48,6 +48,14 @@ PrefabInstance:
       propertyPath: m_Name
       value: NPC_LieutenantGuevara Variant
       objectReference: {fileID: 0}
+    - target: {fileID: 4453196482494511928, guid: 6b77bf7bf5a0be941869efce0ab20e1f, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0.62
+      objectReference: {fileID: 0}
+    - target: {fileID: 4453196482494511928, guid: 6b77bf7bf5a0be941869efce0ab20e1f, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 3.36
+      objectReference: {fileID: 0}
     - target: {fileID: 4841651614044349348, guid: 6b77bf7bf5a0be941869efce0ab20e1f, type: 3}
       propertyPath: routes.Array.size
       value: 0
@@ -118,11 +126,19 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6200000000000000002, guid: 6b77bf7bf5a0be941869efce0ab20e1f, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 0
+      value: -0.395
       objectReference: {fileID: 0}
     - target: {fileID: 6200000000000000002, guid: 6b77bf7bf5a0be941869efce0ab20e1f, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0
+      value: 1.203
+      objectReference: {fileID: 0}
+    - target: {fileID: 6200000000000000004, guid: 6b77bf7bf5a0be941869efce0ab20e1f, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0.428
+      objectReference: {fileID: 0}
+    - target: {fileID: 6200000000000000004, guid: 6b77bf7bf5a0be941869efce0ab20e1f, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.797
       objectReference: {fileID: 0}
     - target: {fileID: 6375768478794960284, guid: 6b77bf7bf5a0be941869efce0ab20e1f, type: 3}
       propertyPath: npcData
@@ -132,17 +148,29 @@ PrefabInstance:
       propertyPath: NPCDialogueData
       value: 
       objectReference: {fileID: 11400000, guid: c926a2a7c086fc14a834fca8d5c12027, type: 2}
+    - target: {fileID: 6400000000000000001, guid: 6b77bf7bf5a0be941869efce0ab20e1f, type: 3}
+      propertyPath: southSeatPointFacing
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 7000000000000000001, guid: 6b77bf7bf5a0be941869efce0ab20e1f, type: 3}
       propertyPath: m_Controller
       value: 
       objectReference: {fileID: 9100000, guid: 5cd6d57d800a48dba2497e5f75e51966, type: 2}
+    - target: {fileID: 7982019012742173601, guid: 6b77bf7bf5a0be941869efce0ab20e1f, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 7982019012742173602, guid: 6b77bf7bf5a0be941869efce0ab20e1f, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 1.66
+      value: -0.91
       objectReference: {fileID: 0}
     - target: {fileID: 7982019012742173602, guid: 6b77bf7bf5a0be941869efce0ab20e1f, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -1.93
+      value: -0.08
+      objectReference: {fileID: 0}
+    - target: {fileID: 9084843016802941561, guid: 6b77bf7bf5a0be941869efce0ab20e1f, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

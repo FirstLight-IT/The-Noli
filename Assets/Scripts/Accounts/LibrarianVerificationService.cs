@@ -21,8 +21,9 @@ public static class LibrarianVerificationService
                     ListScriptName,
                     new Dictionary<string, object>());
 
-            return TeacherRequestListResult.Succeeded(
-                response?.requests ?? new List<TeacherReviewRequest>());
+            return response?.requests != null
+                ? TeacherRequestListResult.Succeeded(response.requests)
+                : TeacherRequestListResult.Failed("Teacher requests could not be loaded.");
         }
         catch (Exception exception) when (
             exception is RequestFailedException || exception is InvalidOperationException)

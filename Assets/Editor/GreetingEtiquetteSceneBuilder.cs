@@ -13,13 +13,22 @@ public static class GreetingEtiquetteSceneBuilder
 {
     private const string ScenePath = "Assets/Scenes/Greeting Etiquette Minigame.unity";
 
-    private const float ContentWidth = 2f / 3f;
-    private const float VisualizerWidth = 2f / 9f;
-    private const int KeySpacing = 12;
+    private const string ControlsPath = "Assets/Art/UI/Minigames/Minigame-Controls.png";
+    private const string BubblePath = "Assets/Art/UI/Minigames/mingame-speechbubble.png";
+    private const int KeySpacing = 6;
+    private static readonly Color Cream = new Color(0.98f, 0.92f, 0.81f);
+    private static readonly Color Ink = new Color(0.14f, 0.21f, 0.27f);
 
     [MenuItem("Tools/The Noli/Minigames/Rebuild Greeting Etiquette Minigame")]
     public static void BuildScene()
     {
+        Object[] controls = AssetDatabase.LoadAllAssetsAtPath(ControlsPath);
+        Sprite Art(int slice) => FindSprite(controls, $"Minigame-Controls_{slice}");
+        Object[] bubbleArt = AssetDatabase.LoadAllAssetsAtPath(BubblePath);
+        var bubbleFrames = new Sprite[4];
+        for (int i = 0; i < bubbleFrames.Length; i++)
+            bubbleFrames[i] = FindSprite(bubbleArt, $"mingame-speechbubble_{i}");
+
         Scene previousScene = SceneManager.GetActiveScene();
         bool wasViewingMinigame = previousScene.IsValid() && previousScene.path == ScenePath;
         bool canRestorePreviousScene = previousScene.IsValid() && previousScene.isLoaded &&
@@ -40,85 +49,96 @@ public static class GreetingEtiquetteSceneBuilder
             Vector2.zero, Vector2.one, Vector2.zero);
         background.transform.SetAsFirstSibling();
         MinigameBackground.Apply(background.GetComponent<Image>());
-        CreateAtmosphere(canvas.transform);
         GreetingEtiquetteCharacterVisual gentlemanVisual =
             InstantiateCharacter(canvas.transform, "Assets/Prefabs/UI/Greeting Etiquette Gentleman.prefab");
         GreetingEtiquetteCharacterVisual playerVisual =
             InstantiateCharacter(canvas.transform, "Assets/Prefabs/UI/Greeting Etiquette Player.prefab");
+        if (gentlemanVisual != null)
+        {
+            RectTransform gentleman = (RectTransform)gentlemanVisual.transform;
+            SetRect(gentleman, new Vector2(0.169f, -0.00629f), new Vector2(0.781f, 0.81271f),
+                new Vector2(77.4545f, 205.17f));
+            // Match Damaso's visible idle height and keep the same floor line.
+            gentleman.localScale = new Vector3(1.026738f, 1.026738f, 1f);
+            gentleman.anchoredPosition = new Vector2(-198f, 55.181f);
+            PrefabUtility.RecordPrefabInstancePropertyModifications(gentleman);
+        }
+        if (playerVisual != null)
+        {
+            RectTransform player = (RectTransform)playerVisual.transform;
+            SetRect(player, new Vector2(0.27356f, -0.172724f), new Vector2(1.09289f, 0.912893f),
+                new Vector2(739.13634f, 567.49111f));
+            player.anchoredPosition = new Vector2(143f, -79f);
+            PrefabUtility.RecordPrefabInstancePropertyModifications(player);
+        }
+        CreateArtwork(canvas.transform, "Parchment Controls Backing", Art(13),
+            new Vector2(-0.012f, -0.24f), new Vector2(1.065f, 0.41f));
+        Image speechBubble = CreateSpeechBubble(canvas.transform, bubbleFrames[0], Art(0),
+            out Image speechCue, out TMP_Text speechCueLabel);
 
         GameObject controllerObject = new GameObject("Greeting Etiquette Minigame");
         SceneManager.MoveGameObjectToScene(controllerObject, scene);
         GreetingEtiquetteMinigame game = controllerObject.AddComponent<GreetingEtiquetteMinigame>();
 
-        GameObject header = CreateLayoutObject(canvas.transform, "Greeting Header");
-        SetRect(header.GetComponent<RectTransform>(), new Vector2(0.06f, 0.8125f),
-            new Vector2(ContentWidth - 0.06f, 0.8125f), new Vector2(0f, 108f));
+        GameObject header = CreateLayoutObject(canvas.transform, "Greeting HUD");
+        RectTransform headerRect = header.GetComponent<RectTransform>();
+        SetRect(headerRect, new Vector2(0.34f, 0.978f),
+            new Vector2(0.70f, 0.978f), new Vector2(0f, 185f));
+        headerRect.pivot = new Vector2(0.5f, 1f);
+        headerRect.anchoredPosition = Vector2.zero;
         ConfigureLayout<VerticalLayoutGroup>(header, 4f, expandWidth: true);
         TMP_Text title = CreateText(header.transform, "Title", "GREETING ETIQUETTE", 48, FontStyles.Bold);
-        title.color = new Color(0.95f, 0.77f, 0.34f);
-        AddLayoutSize(title.gameObject, preferredHeight: 64f);
-        TMP_Text subtitle = CreateText(header.transform, "Subtitle",
-            "Observe. Remember. Return the greeting in order.", 22, FontStyles.Normal);
-        subtitle.color = new Color(0.72f, 0.82f, 0.82f);
-        AddLayoutSize(subtitle.gameObject, preferredHeight: 40f);
+        title.color = Cream;
+        AddLayoutSize(title.gameObject, preferredHeight: 52f);
 
-        GameObject playCard = CreatePanel(canvas.transform, "Greeting Pattern Card",
-            new Color(0.055f, 0.085f, 0.095f, 0.98f),
-            Vector2.zero, new Vector2(ContentWidth, 0.25f), Vector2.zero);
-        AddOutline(playCard, new Color(0.44f, 0.32f, 0.16f), 5f);
-        ConfigureLayout<VerticalLayoutGroup>(playCard, 4f, new RectOffset(24, 24, 12, 12), expandWidth: true);
-
-        GameObject progress = CreateLayoutObject(playCard.transform, "Progress Row");
+        GameObject progress = CreateLayoutObject(header.transform, "Progress Row");
         ConfigureLayout<HorizontalLayoutGroup>(progress, 12f, expandHeight: true);
-        AddLayoutSize(progress, preferredHeight: 30f, flexibleHeight: 1f);
+        AddLayoutSize(progress, preferredHeight: 30f);
         TMP_Text roundText = CreateText(progress.transform, "Round Progress", "GREETING 1 / 5", 24, FontStyles.Bold);
-        roundText.color = new Color(0.95f, 0.78f, 0.36f);
+        roundText.color = Cream;
         AddLayoutSize(roundText.gameObject, flexibleWidth: 1f);
         TMP_Text lengthText = CreateText(progress.transform, "Pattern Length", "3 KEY PATTERN", 20, FontStyles.Bold);
-        lengthText.color = new Color(0.45f, 0.85f, 0.77f);
+        lengthText.color = Cream;
         AddLayoutSize(lengthText.gameObject, flexibleWidth: 1f);
 
-        TMP_Text instruction = CreateText(playCard.transform, "Instruction", "Watch the greeting carefully", 27,
+        TMP_Text instruction = CreateText(header.transform, "Instruction", "Watch the keys in the speech bubble", 27,
             FontStyles.Bold);
-        AddLayoutSize(instruction.gameObject, preferredHeight: 40f, flexibleHeight: 1f);
-        TMP_Text feedback = CreateText(playCard.transform, "Feedback", "Memorize each highlighted key.", 22,
+        AddLayoutSize(instruction.gameObject, preferredHeight: 36f);
+        TMP_Text feedback = CreateText(header.transform, "Feedback", string.Empty, 22,
             FontStyles.Bold);
-        AddLayoutSize(feedback.gameObject, preferredHeight: 32f, flexibleHeight: 1f);
-        TMP_Text inputHint = CreateText(playCard.transform, "Input Hint",
+        AddLayoutSize(feedback.gameObject, preferredHeight: 27f);
+        TMP_Text inputHint = CreateText(header.transform, "Input Hint",
             "Keyboard: Arrow Keys + Q / E    |    Touch: Tap the keys", 17, FontStyles.Normal);
-        inputHint.color = new Color(0.60f, 0.70f, 0.71f);
-        AddLayoutSize(inputHint.gameObject, preferredHeight: 24f, flexibleHeight: 1f);
+        inputHint.color = Cream;
+        AddLayoutSize(inputHint.gameObject, preferredHeight: 24f);
 
-        GameObject visualizer = CreatePanel(canvas.transform, "Greeting Visualizer",
-            new Color(0.025f, 0.045f, 0.052f, 0.92f),
-            new Vector2(1f - VisualizerWidth, 0f), Vector2.one, Vector2.zero);
-        AddOutline(visualizer, new Color(0.13f, 0.30f, 0.32f), 3f);
+        GameObject keypadArea = CreateLayoutObject(canvas.transform, "Playable Controls");
+        SetRect(keypadArea.GetComponent<RectTransform>(), new Vector2(0.752f, 0.03f),
+            new Vector2(0.984f, 0.353f), Vector2.zero);
 
         GameObject keypad = new GameObject("Keypad", typeof(RectTransform), typeof(AspectRatioFitter));
-        keypad.transform.SetParent(visualizer.transform, false);
+        keypad.transform.SetParent(keypadArea.transform, false);
         SetRect(keypad.GetComponent<RectTransform>(), Vector2.zero, Vector2.one, Vector2.zero);
-        keypad.GetComponent<AspectRatioFitter>().aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+        AspectRatioFitter keypadFit = keypad.GetComponent<AspectRatioFitter>();
+        keypadFit.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+        keypadFit.aspectRatio = 1.26f;
+        ConfigureLayout<VerticalLayoutGroup>(keypad, KeySpacing, expandWidth: true);
 
-        ConfigureLayout<VerticalLayoutGroup>(keypad, KeySpacing, new RectOffset(12, 12, 8, 8), expandWidth: true);
-        AddLayoutSize(CreateLayoutObject(keypad.transform, "Top Space"), flexibleHeight: 0.5f);
-
-        Transform topRow = CreateKeyRow(keypad.transform, "Top Row", horizontalPadding: KeySpacing / 2);
+        Transform topRow = CreateKeyRow(keypad.transform, "Top Row");
         AddLayoutSize(CreateLayoutObject(topRow, "Left Space"), flexibleWidth: 1f);
-        Image up = CreateInputButton(topRow, "Up Key", "↑", game.PressUp);
+        Image up = CreateInputButton(topRow, "Up Button", Art(0), game.PressUp);
         AddLayoutSize(CreateLayoutObject(topRow, "Right Space"), flexibleWidth: 1f);
 
-        Transform middleRow = CreateKeyRow(keypad.transform, "Middle Row", horizontalPadding: KeySpacing / 2);
-        Image left = CreateInputButton(middleRow, "Left Key", "←", game.PressLeft);
-        Image down = CreateInputButton(middleRow, "Down Key", "↓", game.PressDown);
-        Image right = CreateInputButton(middleRow, "Right Key", "→", game.PressRight);
+        Transform middleRow = CreateKeyRow(keypad.transform, "Middle Row");
+        Image left = CreateInputButton(middleRow, "Left Button", Art(5), game.PressLeft);
+        Image down = CreateInputButton(middleRow, "Down Button", Art(6), game.PressDown);
+        Image right = CreateInputButton(middleRow, "Right Button", Art(7), game.PressRight);
 
-        Transform bottomRow = CreateKeyRow(keypad.transform, "Bottom Row", horizontalPadding: 0);
+        Transform bottomRow = CreateKeyRow(keypad.transform, "Bottom Row");
         AddLayoutSize(CreateLayoutObject(bottomRow, "Left Space"), flexibleWidth: 0.5f);
-        Image q = CreateInputButton(bottomRow, "Q Key", "Q", game.PressQ);
-        Image e = CreateInputButton(bottomRow, "E Key", "E", game.PressE);
+        Image q = CreateInputButton(bottomRow, "Q Button", Art(9), game.PressQ, "Q");
+        Image e = CreateInputButton(bottomRow, "E Button", Art(9), game.PressE, "E");
         AddLayoutSize(CreateLayoutObject(bottomRow, "Right Space"), flexibleWidth: 0.5f);
-
-        AddLayoutSize(CreateLayoutObject(keypad.transform, "Bottom Space"), flexibleHeight: 0.5f);
 
         GameObject resultPanel = CreateResultPanel(canvas.transform, game,
             out TMP_Text resultTitle, out TMP_Text resultBody);
@@ -127,6 +147,13 @@ public static class GreetingEtiquetteSceneBuilder
         SerializedObject serializedGame = new SerializedObject(game);
         Set(serializedGame, "successClip", AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Minigames/Success2.mp3"));
         Set(serializedGame, "failClip", AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Minigames/Fail2.mp3"));
+        Set(serializedGame, "speechBubble", speechBubble);
+        Set(serializedGame, "speechCue", speechCue);
+        Set(serializedGame, "speechCueLabel", speechCueLabel);
+        SerializedProperty frames = serializedGame.FindProperty("speechBubbleFrames");
+        frames.arraySize = bubbleFrames.Length;
+        for (int i = 0; i < bubbleFrames.Length; i++)
+            frames.GetArrayElementAtIndex(i).objectReferenceValue = bubbleFrames[i];
         Set(serializedGame, "upKey", up);
         Set(serializedGame, "downKey", down);
         Set(serializedGame, "leftKey", left);
@@ -190,14 +217,33 @@ public static class GreetingEtiquetteSceneBuilder
         return canvas;
     }
 
-    private static void CreateAtmosphere(Transform canvas)
+    private static Sprite FindSprite(Object[] assets, string spriteName)
     {
-        GameObject topWash = CreatePanel(canvas, "Warm Top Wash", new Color(0.30f, 0.16f, 0.04f, 0.25f),
-            new Vector2(0f, 0.78f), new Vector2(1f, 1f), Vector2.zero);
-        topWash.GetComponent<Image>().raycastTarget = false;
-        GameObject bottomShade = CreatePanel(canvas, "Bottom Shade", new Color(0.008f, 0.018f, 0.022f, 0.55f),
-            new Vector2(0f, 0f), new Vector2(1f, 0.18f), Vector2.zero);
-        bottomShade.GetComponent<Image>().raycastTarget = false;
+        Sprite sprite = System.Array.Find(assets, asset => asset is Sprite && asset.name == spriteName) as Sprite;
+        if (sprite == null)
+            throw new System.InvalidOperationException($"Could not load Greeting Etiquette sprite {spriteName}.");
+        return sprite;
+    }
+
+    private static Image CreateSpeechBubble(Transform parent, Sprite bubbleSprite, Sprite previewKey,
+        out Image cue, out TMP_Text cueLabel)
+    {
+        GameObject area = CreateLayoutObject(parent, "Speech Bubble Area");
+        SetRect(area.GetComponent<RectTransform>(), new Vector2(0.052f, 0.564f),
+            new Vector2(0.278f, 0.874f), Vector2.zero);
+        Image bubble = CreateArtwork(area.transform, "Greeting Speech Bubble", bubbleSprite, Vector2.zero, Vector2.one);
+        AspectRatioFitter fit = bubble.gameObject.AddComponent<AspectRatioFitter>();
+        fit.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+        fit.aspectRatio = bubbleSprite.rect.width / bubbleSprite.rect.height;
+
+        cue = CreateArtwork(bubble.transform, "Sequence Key", previewKey,
+            new Vector2(0.25f, 0.395f), new Vector2(0.645f, 0.745f));
+        cue.preserveAspect = true;
+        cueLabel = CreateText(cue.transform, "Sequence Key Label", string.Empty, 58, FontStyles.Bold);
+        cueLabel.color = Ink;
+        FitLabel(cueLabel, 58f);
+        cue.gameObject.SetActive(false);
+        return bubble;
     }
 
     private static GameObject CreateResultPanel(
@@ -206,23 +252,31 @@ public static class GreetingEtiquetteSceneBuilder
         out TMP_Text resultTitle,
         out TMP_Text resultBody)
     {
-        GameObject overlay = CreatePanel(canvas, "Result Panel", new Color(0.008f, 0.018f, 0.022f, 0.75f),
+        Color cardColor = new Color32(41, 42, 44, 255);
+        Color cardOrange = new Color32(251, 176, 64, 255);
+        GameObject overlay = CreatePanel(canvas, "Result Panel", new Color(0f, 0f, 0f, 0.58f),
             Vector2.zero, Vector2.one, Vector2.zero);
-        GameObject card = CreatePanel(overlay.transform, "Result Card", new Color(0.055f, 0.085f, 0.095f),
-            new Vector2(0.12f, 0.5f), new Vector2(ContentWidth - 0.12f, 0.5f), new Vector2(0f, 430f));
-        AddOutline(card, new Color(0.72f, 0.52f, 0.22f), 5f);
-        ConfigureLayout<VerticalLayoutGroup>(card, 16f, new RectOffset(32, 32, 32, 32), expandWidth: true);
-        resultTitle = CreateText(card.transform, "Result Title", "ETIQUETTE MASTERED", 42, FontStyles.Bold);
-        resultTitle.color = new Color(0.40f, 0.88f, 0.70f);
-        AddLayoutSize(resultTitle.gameObject, preferredHeight: 82f);
+        GameObject card = CreatePanel(overlay.transform, "Result Card", cardColor,
+            new Vector2(0.30f, 0.5f), new Vector2(0.70f, 0.5f), new Vector2(0f, 360f));
+        ConfigureLayout<VerticalLayoutGroup>(card, 14f, new RectOffset(28, 28, 28, 28), expandWidth: true);
+        resultTitle = CreateText(card.transform, "Result Title", "ETIQUETTE MASTERED", 42, FontStyles.Normal);
+        resultTitle.font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/Fonts/MaragsaDisplay-GO6PD SDF.asset");
+        resultTitle.color = cardOrange;
+        FitLabel(resultTitle, 42f);
+        AddLayoutSize(resultTitle.gameObject, preferredHeight: 54f);
         resultBody = CreateText(card.transform, "Result Body",
             "You remembered and returned all five greeting patterns.", 24, FontStyles.Normal);
-        AddLayoutSize(resultBody.gameObject, preferredHeight: 142f);
+        FitLabel(resultBody, 24f);
+        AddLayoutSize(resultBody.gameObject, preferredHeight: 126f);
         GameObject actionRow = CreateLayoutObject(card.transform, "Result Action Row");
         ConfigureLayout<HorizontalLayoutGroup>(actionRow, 0f, expandHeight: true);
-        AddLayoutSize(actionRow, preferredHeight: 76f);
-        Button playAgain = CreateButton(actionRow.transform, "Primary Action Button", "START");
-        AddLayoutSize(playAgain.gameObject, preferredWidth: 330f);
+        AddLayoutSize(actionRow, preferredHeight: 60f);
+        GameObject action = CreatePanel(actionRow.transform, "Primary Action Button", cardOrange,
+            Vector2.zero, Vector2.one, Vector2.zero);
+        Button playAgain = action.AddComponent<Button>();
+        playAgain.targetGraphic = action.GetComponent<Image>();
+        CreateText(action.transform, "Label", "START", 25, FontStyles.Bold).color = cardColor;
+        AddLayoutSize(playAgain.gameObject, preferredWidth: 270f);
         UnityEventTools.AddPersistentListener(playAgain.onClick, game.RestartGame);
         return overlay;
     }
@@ -230,34 +284,40 @@ public static class GreetingEtiquetteSceneBuilder
     private static Image CreateInputButton(
         Transform parent,
         string name,
-        string label,
-        UnityEngine.Events.UnityAction action)
+        Sprite sprite,
+        UnityEngine.Events.UnityAction action,
+        string label = null)
     {
-        Button button = CreateButton(parent, name, label, labelSize: 42f);
+        Image key = CreateArtwork(parent, name, sprite, Vector2.zero, Vector2.zero);
+        key.preserveAspect = true;
+        key.raycastTarget = true;
+        Button button = key.gameObject.AddComponent<Button>();
+        button.targetGraphic = key;
         AddLayoutSize(button.gameObject, flexibleWidth: 1f);
-        TMP_Text keyLabel = button.GetComponentInChildren<TMP_Text>();
-        keyLabel.fontSizeMin = 18f;
-        keyLabel.fontSizeMax = 42f;
-        keyLabel.enableAutoSizing = true;
         UnityEventTools.AddPersistentListener(button.onClick, action);
-        return button.GetComponent<Image>();
+        if (label != null)
+        {
+            TMP_Text keyLabel = CreateText(key.transform, "Label", label, 42, FontStyles.Bold);
+            keyLabel.color = Ink;
+            FitLabel(keyLabel, 42f);
+        }
+        return key;
     }
 
-    private static Button CreateButton(
-        Transform parent, string name, string label, float labelSize = 25f)
+    private static void FitLabel(TMP_Text label, float maxSize)
     {
-        GameObject buttonObject = CreatePanel(parent, name, new Color(0.20f, 0.16f, 0.27f),
-            Vector2.zero, Vector2.one, Vector2.zero);
-        Button button = buttonObject.AddComponent<Button>();
-        ColorBlock colors = button.colors;
-        colors.normalColor = Color.white;
-        colors.highlightedColor = new Color(1f, 0.94f, 0.78f);
-        colors.pressedColor = new Color(0.75f, 0.94f, 0.86f);
-        button.colors = colors;
-        AddOutline(buttonObject, new Color(0.49f, 0.38f, 0.22f), 3f);
-        TMP_Text text = CreateText(buttonObject.transform, "Label", label, labelSize, FontStyles.Bold);
-        text.raycastTarget = false;
-        return button;
+        label.fontSizeMin = 18f;
+        label.fontSizeMax = maxSize;
+        label.enableAutoSizing = true;
+    }
+
+    private static Image CreateArtwork(Transform parent, string name, Sprite sprite, Vector2 anchorMin, Vector2 anchorMax)
+    {
+        GameObject artwork = CreatePanel(parent, name, Color.white, anchorMin, anchorMax, Vector2.zero);
+        Image image = artwork.GetComponent<Image>();
+        image.sprite = sprite;
+        image.raycastTarget = false;
+        return image;
     }
 
     private static GameObject CreatePanel(Transform parent, string name, Color color, Vector2 anchorMin, Vector2 anchorMax, Vector2 size)
@@ -284,6 +344,7 @@ public static class GreetingEtiquetteSceneBuilder
         text.fontStyle = style;
         text.alignment = TextAlignmentOptions.Center;
         text.color = Color.white;
+        text.raycastTarget = false;
         SetRect(textObject.GetComponent<RectTransform>(), Vector2.zero, Vector2.one, Vector2.zero);
         return text;
     }
@@ -295,11 +356,10 @@ public static class GreetingEtiquetteSceneBuilder
         return layout;
     }
 
-    private static Transform CreateKeyRow(Transform parent, string name, int horizontalPadding)
+    private static Transform CreateKeyRow(Transform parent, string name)
     {
         GameObject row = CreateLayoutObject(parent, name);
-        ConfigureLayout<HorizontalLayoutGroup>(row, KeySpacing,
-            new RectOffset(horizontalPadding, horizontalPadding, 0, 0), expandHeight: true);
+        ConfigureLayout<HorizontalLayoutGroup>(row, KeySpacing, expandHeight: true);
         AddLayoutSize(row, flexibleHeight: 1f);
         return row.transform;
     }
@@ -327,13 +387,6 @@ public static class GreetingEtiquetteSceneBuilder
         element.preferredHeight = preferredHeight;
         element.flexibleWidth = flexibleWidth;
         element.flexibleHeight = flexibleHeight;
-    }
-
-    private static void AddOutline(GameObject target, Color color, float distance)
-    {
-        Outline outline = target.AddComponent<Outline>();
-        outline.effectColor = color;
-        outline.effectDistance = new Vector2(distance, -distance);
     }
 
     private static void SetRect(RectTransform rect, Vector2 anchorMin, Vector2 anchorMax, Vector2 size)

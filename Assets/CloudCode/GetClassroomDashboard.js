@@ -23,6 +23,7 @@ module.exports = async ({ params, context }) => {
     return failed("The classroom could not be found.");
   }
 
+  const settings = (await loadClassroomSettings(cloudSave, context.projectId))?.value?.[roomId];
   const sourceMembers = Array.isArray(room.members)
     ? room.members
         .filter(member => member && member.status === "Active")
@@ -111,8 +112,8 @@ module.exports = async ({ params, context }) => {
     success: true,
     error: "",
     roomId,
-    roomName: room.roomName || "Classroom",
-    joinCode: room.joinCode || "",
+    roomName: settings?.roomName || room.roomName || "Classroom",
+    joinCode: settings?.joinCode || room.joinCode || "",
     status: room.status || "Unknown",
     participantCount,
     members,
@@ -209,6 +210,16 @@ async function loadPrivateCustomValue(cloudSave, projectId, customId, key) {
   const response = await cloudSave.getPrivateCustomItems(projectId, customId);
   const item = response.data.results.find(result => result.key === key);
   return item ? item.value : null;
+}
+
+async function loadClassroomSettings(cloudSave, projectId) {
+  try {
+    const response = await cloudSave.getPrivateCustomItems(projectId, "classroom-settings");
+    return response.data.results.find(item => item.key === "rooms");
+  } catch (error) {
+    if (error.response?.status === 404) return undefined;
+    throw error;
+  }
 }
 
 module.exports.params = { roomId: { type: "String", required: true } };
