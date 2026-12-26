@@ -11,14 +11,18 @@ public class InteractionDetector : MonoBehaviour
 
     private Dictionary<Collider2D, IInteractable> interactablesInRange = new ();
     private readonly Dictionary<Collider2D, NPCMover> facingNPCsInRange = new();
+    private Collider2D playerFootCollider;
     private IInteractable highlightedInteractable;
 
     private void Awake()
     {
+        Rigidbody2D playerBody = GetComponentInParent<Rigidbody2D>();
+        if (playerBody != null)
+            playerFootCollider = playerBody.GetComponent<Collider2D>();
+
         if (facingTarget != null)
             return;
 
-        Rigidbody2D playerBody = GetComponentInParent<Rigidbody2D>();
         Animator playerAnimator = playerBody != null
             ? playerBody.GetComponentInChildren<Animator>(true)
             : null;
@@ -37,6 +41,7 @@ public class InteractionDetector : MonoBehaviour
     public void onInteract(InputAction.CallbackContext context)
     {
         if (!context.performed ||
+            GuestArrivalMissionStep.IsArrivalPlaying ||
             PauseMenuController.IsPaused ||
             ChapterController.IsChapterOpening ||
             InventoryController.IsJournalOpen ||
@@ -82,7 +87,7 @@ public class InteractionDetector : MonoBehaviour
         }
     }
 
-    private IInteractable GetClosestInteractable()
+    private IInteractable GetClosestInteractable(bool refreshIcons = false)
     {
         IInteractable closest = null;
         float closestSqrDist = float.MaxValue;
@@ -92,13 +97,15 @@ public class InteractionDetector : MonoBehaviour
         foreach (var entry in interactablesInRange)
         {
             Collider2D collider = entry.Key;
-            if (collider == null || !collider.enabled || !collider.gameObject.activeInHierarchy ||
-                !entry.Value.canInteract())
-            {
+            if (collider == null || !collider.enabled || !collider.gameObject.activeInHierarchy)
                 continue;
-            }
 
-            float sqrDist = (playerPosition - collider.ClosestPoint(playerPosition)).sqrMagnitude;
+            bool inReach = TryGetInteractionDistance(collider, entry.Value, playerPosition, out float sqrDist);
+            if (refreshIcons)
+                entry.Value.showIcon(inReach);
+            if (!inReach)
+                continue;
+
             if (ReferenceEquals(entry.Value, highlightedInteractable))
                 highlightedSqrDist = Mathf.Min(highlightedSqrDist, sqrDist);
 
@@ -115,14 +122,34 @@ public class InteractionDetector : MonoBehaviour
         return closest;
     }
 
+    private bool TryGetInteractionDistance(
+        Collider2D collider, IInteractable interactable, Vector2 playerPosition, out float sqrDistance)
+    {
+        sqrDistance = 0f;
+        if (!interactable.canInteract())
+            return false;
+
+        if (interactable is SittableChair chair)
+            return chair.TryGetPlayerInteractionDistance(playerFootCollider, out sqrDistance);
+
+        sqrDistance = (playerPosition - collider.ClosestPoint(playerPosition)).sqrMagnitude;
+        return true;
+    }
+
     private void RefreshHighlight()
     {
         RemoveInvalidEntries();
 
-        foreach (var kvp in interactablesInRange)
-            kvp.Value.showIcon(kvp.Value.canInteract());
+        if (GuestArrivalMissionStep.IsArrivalPlaying)
+        {
+            foreach (IInteractable interactable in interactablesInRange.Values)
+                interactable.showIcon(false);
+            highlightedInteractable?.showHighlight(false);
+            highlightedInteractable = null;
+            return;
+        }
 
-        IInteractable closest = GetClosestInteractable();
+        IInteractable closest = GetClosestInteractable(refreshIcons: true);
         if (ReferenceEquals(closest, highlightedInteractable))
         {
             highlightedInteractable?.showHighlight(true);
@@ -185,7 +212,6 @@ public class InteractionDetector : MonoBehaviour
         if(collision.TryGetComponent(out IInteractable interactable))
         {
             interactablesInRange[collision] = interactable;
-            interactable.showIcon(interactable.canInteract());
             interactable.incrementCounter();
             RefreshHighlight();
         }

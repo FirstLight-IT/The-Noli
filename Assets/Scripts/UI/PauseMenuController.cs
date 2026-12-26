@@ -86,7 +86,7 @@ public sealed class PauseMenuController : MonoBehaviour
     public void Open()
     {
         if (IsPaused || isBusy || MinigameTransitionController.IsTransitionActive ||
-            ScreenFade.IsTransitioning ||
+            ScreenFade.IsTransitioning || GuestArrivalMissionStep.IsArrivalPlaying ||
             ChapterController.IsChapterOpening || SaveGameManager.CurrentData == null)
         {
             return;

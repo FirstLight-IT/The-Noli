@@ -7,6 +7,10 @@ public sealed class AudioVolumeSource : MonoBehaviour
     [SerializeField] private AudioSettingsScope scope = AudioSettingsScope.Gameplay;
     [SerializeField] private GameAudioChannel channel = GameAudioChannel.Sfx;
     [SerializeField, Range(0f, 1f)] private float baseVolume = 1f;
+    [SerializeField, Min(0f), Tooltip("Plays the assigned clip on start when greater than zero. Turn off Play On Awake.")]
+    private float startupFadeDuration;
+    [SerializeField, Min(0f), Tooltip("Initial playback position in seconds. Later loops start at the beginning.")]
+    private float startupTime;
 
     private AudioSource audioSource;
     private float gain = 1f;
@@ -16,6 +20,12 @@ public sealed class AudioVolumeSource : MonoBehaviour
     {
         audioSource = GetComponent<AudioSource>();
         ApplyVolume();
+    }
+
+    private void Start()
+    {
+        if (startupFadeDuration > 0f && audioSource.clip != null)
+            PlayWithFadeIn(audioSource.clip, 1f, startupFadeDuration, startupTime);
     }
 
     private void OnEnable()
@@ -59,7 +69,7 @@ public sealed class AudioVolumeSource : MonoBehaviour
         return owner.AddComponent<AudioVolumeSource>();
     }
 
-    private void PlayWithFadeIn(AudioClip clip, float targetGain, float duration)
+    private void PlayWithFadeIn(AudioClip clip, float targetGain, float duration, float startTime = 0f)
     {
         if (fadeIn != null)
             StopCoroutine(fadeIn);
@@ -67,6 +77,8 @@ public sealed class AudioVolumeSource : MonoBehaviour
         audioSource.Stop();
         SetGain(0f);
         audioSource.clip = clip;
+        if (startTime > 0f && startTime < clip.length)
+            audioSource.timeSamples = (int)(startTime * clip.frequency);
         audioSource.Play();
         fadeIn = StartCoroutine(FadeIn(targetGain, duration));
     }

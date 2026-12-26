@@ -57,7 +57,7 @@ public class TeleportDoor : MonoBehaviour
         if (enteringBody == null ||
             !enteringBody.CompareTag("Player") ||
             other.isTrigger ||
-            ScreenFade.IsTransitioning)
+            ScreenFade.IsTransitioning || GuestArrivalMissionStep.IsArrivalPlaying)
         {
             return;
         }
@@ -95,8 +95,8 @@ public class TeleportDoor : MonoBehaviour
             return false;
 
         Rigidbody2D npcBody = mover.GetComponent<Rigidbody2D>();
-        Transform npcLandingPoint = NPCLandingPoint;
 
+        Transform npcLandingPoint = NPCLandingPoint;
         if (npcBody == null || npcLandingPoint == null)
             return false;
 

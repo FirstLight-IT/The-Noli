@@ -164,6 +164,186 @@ public sealed class NPCMovementRestoreTests
     }
 
     [Test]
+    public void DepartedWaypoint_IsNoLongerAnOccupiedRoomExit()
+    {
+        NPCWaypoint exit = CreateWaypoint("Exit", Vector2.zero);
+        NPCWaypoint next = CreateWaypoint("Next", Vector2.right * 4f);
+        SetPrivateField(exit, "neighbours", new[] { next });
+        NPCMover mover = CreateNetworkPatrol(exit, out NPCPatrol patrol);
+        InvokePrivate(mover, "FixedUpdate");
+
+        Assert.That(mover.Destination, Is.SameAs(next.transform));
+        mover.GetComponent<Rigidbody2D>().position = Vector2.right;
+        Assert.That(patrol.CurrentNetworkWaypoint, Is.Null);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void BlockedMidSegment_ReturnsToJunctionBeforeChoosingAnotherEdge(bool hasAlternative)
+    {
+        NPCWaypoint junction = CreateWaypoint("Junction", Vector2.zero);
+        NPCWaypoint end = CreateWaypoint("End", Vector2.right * 4f);
+        NPCWaypoint branch = CreateWaypoint("Branch", Vector2.up * 3f);
+        SetPrivateField(junction, "neighbours", new[] { end });
+        NPCMover mover = CreateNetworkPatrol(junction, out NPCPatrol patrol);
+        InvokePrivate(mover, "FixedUpdate");
+        Assert.That(mover.Destination, Is.SameAs(end.transform));
+
+        if (hasAlternative)
+            SetPrivateField(junction, "neighbours", new[] { end, branch });
+
+        Rigidbody2D body = mover.GetComponent<Rigidbody2D>();
+        body.position = Vector2.right;
+        GameObject blocker = Track(new GameObject("Player blocking the edge"));
+        blocker.transform.position = new Vector2(1.24f, 0f);
+        blocker.AddComponent<CircleCollider2D>().radius = 0.1f;
+        Physics2D.SyncTransforms();
+        InvokePrivate(mover, "FixedUpdate");
+        Assert.That(mover.Destination, Is.SameAs(junction.transform));
+
+        body.position = (Vector2)junction.transform.position;
+        InvokePrivate(mover, "FixedUpdate");
+        if (hasAlternative)
+        {
+            Assert.That(mover.Destination, Is.SameAs(branch.transform));
+            return;
+        }
+
+        Assert.That(mover.HasDestination, Is.False);
+        Assert.That(patrol.CurrentNetworkWaypoint, Is.SameAs(junction));
+        blocker.SetActive(false);
+        InvokePrivate(patrol, "AdvancePatrol");
+        Assert.That(mover.Destination, Is.SameAs(end.transform));
+    }
+
+    private NPCWaypoint CreateWaypoint(string pointName, Vector2 position)
+    {
+        GameObject point = Track(new GameObject(pointName));
+        point.transform.position = position;
+        return point.AddComponent<NPCWaypoint>();
+    }
+
+    [Test]
+    public void TouchingPlayer_CanRetreatAlongIncomingSegment()
+    {
+        NPCWaypoint ahead = CreateWaypoint("Ahead", Vector2.right);
+        NPCWaypoint behind = CreateWaypoint("Behind", Vector2.left);
+        NPCMover mover = CreateNetworkPatrol(ahead, out _);
+        GameObject blocker = Track(new GameObject("Player in contact"));
+        blocker.transform.position = new Vector2(.19f, 0f);
+        blocker.AddComponent<CircleCollider2D>().radius = .1f;
+        Physics2D.SyncTransforms();
+
+        Assert.That(mover.IsSegmentBlocked(ahead.transform), Is.True);
+        Assert.That(mover.IsSegmentBlocked(behind.transform), Is.False);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void OrderedPatrol_ReversesAtBlockedNeighbourWithoutSkippingIt(bool pingPong)
+    {
+        NPCWaypoint a = CreateWaypoint("A", Vector2.zero);
+        NPCWaypoint b = CreateWaypoint("B", Vector2.right * 2f);
+        NPCWaypoint c = CreateWaypoint("C", (Vector2.right + Vector2.up) * 2f);
+        NPCMover mover = CreateNetworkPatrol(a, out NPCPatrol patrol);
+        SetPrivateField(patrol, "useWaypointNetwork", false);
+        SetPrivateField(patrol, "pingPongPatrol", pingPong);
+        SetPrivateField(patrol, "waypoints", new[] { a.transform, null, b.transform, c.transform });
+        patrol.BeginPatrol();
+        InvokePrivate(mover, "FixedUpdate");
+        Assert.That(mover.Destination, Is.SameAs(b.transform));
+
+        GameObject blocker = Track(new GameObject("Blocked next segment"));
+        blocker.transform.position = Vector2.Lerp(b.transform.position, c.transform.position, .5f);
+        blocker.AddComponent<CircleCollider2D>().radius = .1f;
+        mover.GetComponent<Rigidbody2D>().position = b.transform.position;
+        Physics2D.SyncTransforms();
+        InvokePrivate(mover, "FixedUpdate");
+        Assert.That(mover.Destination, Is.SameAs(a.transform));
+    }
+
+    private NPCMover CreateNetworkPatrol(NPCWaypoint start, out NPCPatrol patrol)
+    {
+        GameObject npc = Track(new GameObject("Patrolling NPC"));
+        npc.AddComponent<CircleCollider2D>().radius = 0.1f;
+        NPCMover mover = InitializeMover(npc);
+        SetPrivateField(mover, "blockedNoticeDelay", 0f);
+        patrol = npc.AddComponent<NPCPatrol>();
+        SetPrivateField(patrol, "useWaypointNetwork", true);
+        SetPrivateField(patrol, "waitAtWaypoint", 0f);
+        InvokePrivate(patrol, "Awake");
+        InvokePrivate(patrol, "OnEnable");
+        patrol.BeginPatrolAt(start);
+        return mover;
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void DiagonalPatrol_BlockedOnEitherLegRetracesTheWalkedPath(bool pastCorner)
+    {
+        NPCWaypoint origin = CreateWaypoint("Junction", Vector2.zero);
+        NPCWaypoint end = CreateWaypoint("Across the room", Vector2.right * 4f);
+        SetPrivateField(origin, "neighbours", new[] { end });
+        NPCMover mover = CreateNetworkPatrol(origin, out _);
+        SetPrivateField(mover, "isometricMovementOnly", true);
+        Rigidbody2D body = mover.GetComponent<Rigidbody2D>();
+        InvokePrivate(mover, "FixedUpdate"); // Arrive at the junction and start the edge.
+        Vector2 corner = GetPrivateField<Vector2>(mover, "isometricCorner");
+        Vector2 outward = corner.normalized;
+        Vector2 onward = ((Vector2)end.transform.position - corner).normalized;
+        Assert.That(Vector2.Angle(outward, Vector2.right), Is.EqualTo(30f).Within(0.01f));
+        Assert.That(Vector2.Angle(onward, Vector2.right), Is.EqualTo(30f).Within(0.01f));
+        Vector2 heading = pastCorner ? onward : outward;
+        if (pastCorner)
+        {
+            body.position = corner;
+            InvokePrivate(mover, "FixedUpdate");
+        }
+        body.position = pastCorner ? corner + heading * .5f : heading * .5f;
+        InvokePrivate(mover, "FixedUpdate");
+        Assert.That(Vector2.Angle(body.linearVelocity, heading), Is.LessThan(.05f));
+
+        GameObject blocker = Track(new GameObject("Player"));
+        blocker.transform.position = body.position + heading * .24f;
+        blocker.AddComponent<CircleCollider2D>().radius = .1f;
+        Physics2D.SyncTransforms();
+        InvokePrivate(mover, "FixedUpdate");
+        Assert.That(mover.Destination, Is.SameAs(origin.transform));
+        InvokePrivate(mover, "FixedUpdate");
+        Assert.That(body.linearVelocity.magnitude, Is.GreaterThan(0f));
+        Assert.That(Vector2.Angle(body.linearVelocity, -heading), Is.LessThan(.05f));
+        if (pastCorner)
+        {
+            body.position = corner;
+            InvokePrivate(mover, "FixedUpdate");
+            InvokePrivate(mover, "FixedUpdate");
+            Assert.That(Vector2.Angle(body.linearVelocity, -outward), Is.LessThan(.05f));
+        }
+    }
+
+    [Test]
+    public void DiagonalPatrol_SweepsBothWalkedLegsAndUsesSameCornerInReverse()
+    {
+        NPCWaypoint origin = CreateWaypoint("Origin", Vector2.zero);
+        NPCWaypoint end = CreateWaypoint("End", Vector2.right * 4f);
+        NPCMover mover = CreateNetworkPatrol(origin, out _);
+        SetPrivateField(mover, "isometricMovementOnly", true);
+        mover.MoveAlongPatrolSegment(end.transform);
+        Vector2 corner = GetPrivateField<Vector2>(mover, "isometricCorner");
+        GameObject blocker = Track(new GameObject("Blocker"));
+        blocker.AddComponent<CircleCollider2D>().radius = .1f;
+        blocker.transform.position = Vector2.right * 2f;
+        Physics2D.SyncTransforms();
+        Assert.That(mover.IsSegmentBlocked(end.transform), Is.False);
+        blocker.transform.position = Vector2.Lerp(corner, end.transform.position, .5f);
+        Physics2D.SyncTransforms();
+        Assert.That(mover.IsSegmentBlocked(end.transform), Is.True);
+        mover.GetComponent<Rigidbody2D>().position = end.transform.position;
+        mover.MoveAlongPatrolSegment(origin.transform);
+        Assert.That(GetPrivateField<Vector2>(mover, "isometricCorner"), Is.EqualTo(corner));
+    }
+
+    [Test]
     public void FinishedFixedRoute_AppliesRouteArrivalFacing()
     {
         NPC npc = CreateNpcWithRoute(

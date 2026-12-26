@@ -160,6 +160,7 @@ public static class GreetingEtiquetteSceneBuilder
         Set(serializedGame, "rightKey", right);
         Set(serializedGame, "qKey", q);
         Set(serializedGame, "eKey", e);
+        Set(serializedGame, "titleText", title);
         Set(serializedGame, "roundText", roundText);
         Set(serializedGame, "sequenceLengthText", lengthText);
         Set(serializedGame, "instructionText", instruction);

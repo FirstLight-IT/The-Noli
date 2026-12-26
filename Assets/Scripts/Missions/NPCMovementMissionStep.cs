@@ -5,7 +5,7 @@ using UnityEngine;
 public class NPCMovementMissionStep : MissionStep
 {
     [Serializable]
-    private struct MovementTarget
+    protected struct MovementTarget
     {
         [SerializeField] public string npcId;
         [SerializeField] public string routeId;
@@ -23,12 +23,14 @@ public class NPCMovementMissionStep : MissionStep
     private readonly HashSet<NPCFixedRoute> pendingRoutes = new();
     private readonly HashSet<string> completedNpcIds = new(StringComparer.OrdinalIgnoreCase);
 
-    void OnDisable()
+    protected MovementTarget[] MovementTargets => movementTargets;
+
+    protected virtual void OnDisable()
     {
         UnsubscribeFromRoutes();
     }
 
-    public bool ApplyCompletedWorldState()
+    public virtual bool ApplyCompletedWorldState()
     {
         if (movementTargets == null || movementTargets.Length == 0)
             return false;

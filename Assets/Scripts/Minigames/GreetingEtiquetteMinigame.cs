@@ -44,6 +44,7 @@ public sealed class GreetingEtiquetteMinigame : MonoBehaviour
     [SerializeField] private Image eKey;
 
     [Header("Hierarchy UI")]
+    [SerializeField] private TMP_Text titleText;
     [SerializeField] private TMP_Text roundText;
     [SerializeField] private TMP_Text sequenceLengthText;
     [SerializeField] private TMP_Text instructionText;
@@ -81,6 +82,8 @@ public sealed class GreetingEtiquetteMinigame : MonoBehaviour
     private bool isConfigured;
     private bool waitingForStart;
 
+    private static string GameTitle => GameLanguage.IsFilipino ? "WASTONG PAGBATI" : "GREETING ETIQUETTE";
+
     public int CompletedCombinations => currentRoundIndex;
     public int CurrentSequenceLength => currentSequence.Count;
     public bool IsComplete => phase == GamePhase.Complete;
@@ -108,10 +111,19 @@ public sealed class GreetingEtiquetteMinigame : MonoBehaviour
             qLabel.text = MinigameInputLabels.Q;
         if (eLabel != null)
             eLabel.text = MinigameInputLabels.E;
+        if (titleText != null)
+            titleText.text = GameTitle;
         if (inputHint != null)
-            inputHint.text = MinigameInputLabels.UsesTouch
-                ? $"Arrow buttons and {MinigameInputLabels.Q}/{MinigameInputLabels.E}"
-                : $"Arrow keys and {MinigameInputLabels.Q}/{MinigameInputLabels.E}";
+        {
+            string actionKeys = $"{MinigameInputLabels.Q}/{MinigameInputLabels.E}";
+            inputHint.text = (GameLanguage.IsFilipino, MinigameInputLabels.UsesTouch) switch
+            {
+                (true, true) => $"Mga palaso at {actionKeys}",
+                (true, false) => $"Mga arrow key at {actionKeys}",
+                (false, true) => $"Arrow buttons and {actionKeys}",
+                _ => $"Arrow keys and {actionKeys}"
+            };
+        }
         speechCue.gameObject.SetActive(false);
         speechBubble.gameObject.SetActive(false);
     }
@@ -218,8 +230,10 @@ public sealed class GreetingEtiquetteMinigame : MonoBehaviour
         {
             AudioVolumeSource.PlayMinigameFeedback(gameObject, ref resultAudio, failClip);
             BeginRoundFeedback(agreed: false);
-            SetFeedback("Not quite. Watch the same greeting again.", incorrectColor);
-            instructionText.text = "Sequence interrupted";
+            SetFeedback(GameLanguage.IsFilipino
+                ? "Subukan ulit. Panoorin muli ang parehong pagbati."
+                : "Not quite. Watch the same greeting again.", incorrectColor);
+            instructionText.text = GameLanguage.IsFilipino ? "Maling pagkakasunod-sunod" : "Sequence interrupted";
             return;
         }
 
@@ -236,10 +250,15 @@ public sealed class GreetingEtiquetteMinigame : MonoBehaviour
         currentRoundIndex++;
         AudioVolumeSource.PlayMinigameFeedback(gameObject, ref resultAudio, successClip);
         BeginRoundFeedback(agreed: true);
-        instructionText.text = "Greeting returned correctly";
-        SetFeedback(currentRoundIndex >= combinationsToComplete
-            ? "Perfect recall."
-            : "Correct! Prepare for the next greeting.", correctColor);
+        instructionText.text = GameLanguage.IsFilipino ? "Tama ang iyong pagbati" : "Greeting returned correctly";
+        string feedback = (GameLanguage.IsFilipino, currentRoundIndex >= combinationsToComplete) switch
+        {
+            (true, true) => "Tama ang lahat ng pindot.",
+            (true, false) => "Tama! Maghanda sa susunod na pagbati.",
+            (false, true) => "Perfect recall.",
+            _ => "Correct! Prepare for the next greeting."
+        };
+        SetFeedback(feedback, correctColor);
         RefreshProgress();
     }
 
@@ -273,8 +292,13 @@ public sealed class GreetingEtiquetteMinigame : MonoBehaviour
         speechBubble.gameObject.SetActive(true);
         phase = GamePhase.PreparingPlayback;
         phaseRemaining = preparationSeconds;
-        instructionText.text = "Watch the keys in the speech bubble";
-        SetFeedback(isRetry ? "Watch the same sequence again." : string.Empty, Color.white);
+        instructionText.text = GameLanguage.IsFilipino
+            ? "Tingnan ang mga simbolo sa lobo ng usapan"
+            : "Watch the keys in the speech bubble";
+        string retryPrompt = GameLanguage.IsFilipino
+            ? "Tingnan muli ang parehong pagkakasunod-sunod."
+            : "Watch the same sequence again.";
+        SetFeedback(isRetry ? retryPrompt : string.Empty, Color.white);
     }
 
     private void BeginNextCue()
@@ -299,9 +323,13 @@ public sealed class GreetingEtiquetteMinigame : MonoBehaviour
         speechBubble.gameObject.SetActive(false);
         phase = GamePhase.AwaitingInput;
         playerInputIndex = 0;
-        instructionText.text = MinigameInputLabels.UsesTouch
-            ? "Tap the matching buttons in order."
-            : "Press the matching keys in order.";
+        instructionText.text = (GameLanguage.IsFilipino, MinigameInputLabels.UsesTouch) switch
+        {
+            (true, true) => "Pindutin sa tamang ayos ang mga button na ipinakita.",
+            (true, false) => "Pindutin sa tamang ayos ang mga key na ipinakita.",
+            (false, true) => "Tap the matching buttons in order.",
+            _ => "Press the matching keys in order."
+        };
         SetFeedback($"0 / {currentSequence.Count}", Color.white);
     }
 
@@ -321,17 +349,22 @@ public sealed class GreetingEtiquetteMinigame : MonoBehaviour
     private void FinishGame()
     {
         phase = GamePhase.Complete;
-        instructionText.text = "All greetings completed";
-        SetFeedback("Perfect recall.", correctColor);
+        instructionText.text = GameLanguage.IsFilipino ? "Natapos ang lahat ng pagbati" : "All greetings completed";
+        SetFeedback(GameLanguage.IsFilipino ? "Tama ang lahat ng pindot." : "Perfect recall.", correctColor);
         RefreshProgress();
 
         if (resultPanel != null)
             resultPanel.SetActive(true);
         if (resultTitleText != null)
-            resultTitleText.text = "ETIQUETTE MASTERED";
+            resultTitleText.text = GameLanguage.IsFilipino ? "MAHUSAY NA PAGBATI" : "ETIQUETTE MASTERED";
         if (resultBodyText != null)
-            resultBodyText.text = "Congratulations! You remembered and returned all five greeting patterns.\n\n" + MinigameInputLabels.ReturnPrompt();
-        SetActionButtonLabel("RETURN");
+        {
+            string message = GameLanguage.IsFilipino
+                ? "Mahusay! Naalala at nasundan mo ang lahat ng pagbati."
+                : "Congratulations! You remembered and returned all five greeting patterns.";
+            resultBodyText.text = message + "\n\n" + MinigameInputLabels.ReturnPrompt();
+        }
+        SetActionButtonLabel(MinigameInputLabels.ReturnLabel);
         onGameCompleted?.Invoke();
     }
 
@@ -341,16 +374,20 @@ public sealed class GreetingEtiquetteMinigame : MonoBehaviour
         if (resultPanel != null)
             resultPanel.SetActive(true);
         if (resultTitleText != null)
-            resultTitleText.text = "GREETING ETIQUETTE";
+            resultTitleText.text = GameTitle;
         if (resultBodyText != null)
         {
             string actionKeys = $"{MinigameInputLabels.Q}/{MinigameInputLabels.E}";
-            string controls = MinigameInputLabels.UsesTouch
-                ? $"Tap the matching arrow and {actionKeys} buttons in order."
-                : $"Press the matching arrow keys and {actionKeys} in order.";
-            resultBodyText.text = $"Watch the speech bubble. {controls}\n\n" + MinigameInputLabels.StartPrompt();
+            string controls = (GameLanguage.IsFilipino, MinigameInputLabels.UsesTouch) switch
+            {
+                (true, true) => $"Tingnan ang lobo ng usapan. Pindutin ang mga palaso at {actionKeys} ayon sa ipinakitang ayos.",
+                (true, false) => $"Tingnan ang lobo ng usapan. Pindutin ang mga arrow key at {actionKeys} ayon sa ipinakitang ayos.",
+                (false, true) => $"Watch the speech bubble. Tap the matching arrow and {actionKeys} buttons in order.",
+                _ => $"Watch the speech bubble. Press the matching arrow keys and {actionKeys} in order."
+            };
+            resultBodyText.text = controls + "\n\n" + MinigameInputLabels.StartPrompt();
         }
-        SetActionButtonLabel("START");
+        SetActionButtonLabel(MinigameInputLabels.StartLabel);
     }
 
     private void ReturnToMission()
@@ -392,7 +429,8 @@ public sealed class GreetingEtiquetteMinigame : MonoBehaviour
 
     private void RefreshProgress()
     {
-        roundText.text = $"GREETING {Mathf.Min(currentRoundIndex + 1, combinationsToComplete)} / {combinationsToComplete}";
+        string roundLabel = GameLanguage.IsFilipino ? "PAGBATI" : "GREETING";
+        roundText.text = $"{roundLabel} {Mathf.Min(currentRoundIndex + 1, combinationsToComplete)} / {combinationsToComplete}";
         if (sequenceLengthText != null)
         {
             int displayedLength = currentRoundIndex >= combinationsToComplete
@@ -402,7 +440,7 @@ public sealed class GreetingEtiquetteMinigame : MonoBehaviour
                     combinationsToComplete,
                     minimumSequenceLength,
                     maximumSequenceLength);
-            sequenceLengthText.text = $"{displayedLength} KEY PATTERN";
+            sequenceLengthText.text = GameLanguage.IsFilipino ? $"{displayedLength} NA PINDOT" : $"{displayedLength} KEY PATTERN";
         }
     }
 

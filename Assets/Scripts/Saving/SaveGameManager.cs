@@ -72,6 +72,18 @@ public sealed class SaveGameManager : MonoBehaviour
 
         Instance = this;
         persistentDataPath = Application.persistentDataPath;
+#if UNITY_EDITOR
+        if (GuestArrivalPlaytest.IsRequested)
+        {
+            persistentDataPath = System.IO.Path.Combine(Application.temporaryCachePath, "GuestArrivalPlaytest");
+            saveDirectory = persistentDataPath;
+            fileService = new SaveFileService(saveDirectory, activeSlotNumber);
+            currentData = CreateNewSave(GuestArrivalPlaytest.ChapterId);
+            autosaveRestorePending = true;
+            ChapterController.RequestChapter(GuestArrivalPlaytest.ChapterId);
+            return;
+        }
+#endif
 
         if (!SaveFileService.TryMigrateLegacySaveToSlotOne(
                 persistentDataPath,
@@ -411,7 +423,7 @@ public sealed class SaveGameManager : MonoBehaviour
         progress.isPracticeAttempt = isPracticeAttempt;
         progress.attemptNumber = nextAttemptNumber;
         progress.selectionSeed = seed;
-        progress.languageCode = quiz.ResolveLanguageCode(progress.languageCode);
+        progress.languageCode = quiz.ResolveLanguageCode(isPracticeAttempt ? progress.languageCode : GameLanguage.CurrentCode);
         progress.selectedQuestionIds = QuizEvaluation.SelectQuestionIds(
             quiz.Questions,
             quiz.QuestionsPerAttempt,
@@ -1384,6 +1396,15 @@ public sealed class SaveGameManager : MonoBehaviour
             return;
         }
 
+#if UNITY_EDITOR
+        if (GuestArrivalPlaytest.IsRequested &&
+            !GuestArrivalPlaytest.PrepareCheckpoint(chapterController.ActiveChapter, activeChapter))
+        {
+            autosaveRestorePending = false;
+            return;
+        }
+#endif
+
         isApplyingRestore = true;
 
         try
@@ -1597,6 +1618,10 @@ public sealed class SaveGameManager : MonoBehaviour
         bool startFresh = false,
         bool captureRuntimeState = true)
     {
+#if UNITY_EDITOR
+        if (GuestArrivalPlaytest.IsRequested)
+            return currentData != null;
+#endif
         if (currentData == null)
             return false;
 

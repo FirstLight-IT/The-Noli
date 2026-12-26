@@ -85,7 +85,8 @@ public static class KeepingComposureSceneBuilder
             new Color(0.12f, 0.075f, 0.055f, 0.98f),
             new Vector2(0.26f, 0.052f), new Vector2(0.6316667f, 0.224f), Vector2.zero);
         AddOutline(encounterCard, new Color(0.42f, 0.26f, 0.14f), 4f);
-        CreateEncounterCard(encounterCard.transform, out TMP_Text provocationText);
+        CreateEncounterCard(encounterCard.transform, out TMP_Text speakerName, out TMP_Text provocationText,
+            out TMP_Text ibarraState);
 
         RectTransform gaugeBounds = CreateRect(canvas.transform, "Composure Gauge Bounds",
             new Vector2(0.056f, 0.12f), new Vector2(0.198f, 0.95f), Vector2.zero);
@@ -133,6 +134,10 @@ public static class KeepingComposureSceneBuilder
         Set(serializedGame, "composureZone", composureZone);
         Set(serializedGame, "composureZoneImage", composureZone.GetComponent<Image>());
         Set(serializedGame, "composureMeter", meter);
+        Set(serializedGame, "titleText", title);
+        Set(serializedGame, "subtitleText", subtitle);
+        Set(serializedGame, "speakerNameText", speakerName);
+        Set(serializedGame, "ibarraStateText", ibarraState);
         Set(serializedGame, "instructionText", instruction);
         Set(serializedGame, "provocationText", provocationText);
         Set(serializedGame, "feedbackText", feedback);
@@ -189,11 +194,12 @@ public static class KeepingComposureSceneBuilder
         return canvas;
     }
 
-    private static void CreateEncounterCard(Transform parent, out TMP_Text provocationText)
+    private static void CreateEncounterCard(Transform parent, out TMP_Text speakerName, out TMP_Text provocationText,
+        out TMP_Text ibarraState)
     {
         ConfigureLayout<VerticalLayoutGroup>(parent, 10f, new RectOffset(24, 24, 16, 16), expandWidth: true);
-        TMP_Text speaker = CreateLayoutText(parent, "Speaker Name", "FRAY DAMASO", 27f, FontStyles.Bold, 30f);
-        speaker.color = new Color(0.95f, 0.68f, 0.30f);
+        speakerName = CreateLayoutText(parent, "Speaker Name", "FRAY DAMASO", 27f, FontStyles.Bold, 30f);
+        speakerName.color = new Color(0.95f, 0.68f, 0.30f);
 
         GameObject dialogueBox = CreatePanel(parent, "Provocation Dialogue",
             new Color(0.055f, 0.035f, 0.028f, 0.95f), Vector2.zero, Vector2.one, Vector2.zero);
@@ -204,9 +210,9 @@ public static class KeepingComposureSceneBuilder
             Vector2.zero, Vector2.one, new Vector2(-40f, -24f));
         EnableTextFit(provocationText, 16f);
 
-        TMP_Text ibarra = CreateLayoutText(parent, "Ibarra State", "IBARRA  •  REMAIN CALM",
+        ibarraState = CreateLayoutText(parent, "Ibarra State", "IBARRA  •  REMAIN CALM",
             20f, FontStyles.Bold, 26f);
-        ibarra.color = new Color(0.42f, 0.85f, 0.72f);
+        ibarraState.color = new Color(0.42f, 0.85f, 0.72f);
     }
 
     private static Slider CreateComposureMeter(Transform parent, Sprite meterArt)

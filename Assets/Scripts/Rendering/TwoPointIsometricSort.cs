@@ -55,9 +55,8 @@ public class TwoPointIsometricSort : MonoBehaviour, IIsometricSortable
             float positionAlongX = referenceDirection.x / lineDirection.x;
             if (positionAlongX < 0f || positionAlongX > 1f)
             {
-                Vector2 nearestEnd = positionAlongX < 0f ? worldStart : worldEnd;
-                otherIsInFront = otherAnchor.y < nearestEnd.y;
-                return true;
+                otherIsInFront = false;
+                return false;
             }
         }
         else
@@ -65,9 +64,8 @@ public class TwoPointIsometricSort : MonoBehaviour, IIsometricSortable
             float positionAlongY = referenceDirection.y / lineDirection.y;
             if (positionAlongY < 0f || positionAlongY > 1f)
             {
-                Vector2 nearestEnd = positionAlongY < 0f ? worldStart : worldEnd;
-                otherIsInFront = otherAnchor.y < nearestEnd.y;
-                return true;
+                otherIsInFront = false;
+                return false;
             }
         }
 

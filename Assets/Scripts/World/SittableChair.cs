@@ -39,6 +39,10 @@ public sealed class SittableChair : MonoBehaviour, IInteractable
 
     [Header("Player Interaction")]
     [SerializeField] private bool allowPlayerInteraction = true;
+    [Tooltip("The chair's floor collider used to measure how close the player is.")]
+    [SerializeField] private Collider2D interactionFootprint;
+    [Tooltip("Maximum gap between the player and the chair's floor collider, in world units.")]
+    [SerializeField, Min(0f)] private float playerInteractionReach = 0.25f;
     [Tooltip("Optional prompt shown while the player can use this chair.")]
     [SerializeField] private GameObject interactionIcon;
     [SerializeField] private InteractableOutline interactionOutline;
@@ -498,6 +502,21 @@ public sealed class SittableChair : MonoBehaviour, IInteractable
     public bool canInteract()
     {
         return allowPlayerInteraction && (!IsOccupied || occupantPlayerMovement != null);
+    }
+
+    internal bool TryGetPlayerInteractionDistance(Collider2D playerCollider, out float sqrDistance)
+    {
+        sqrDistance = 0f;
+        if (playerCollider == null || interactionFootprint == null)
+            return false;
+
+        ColliderDistance2D separation = interactionFootprint.Distance(playerCollider);
+        if (!separation.isValid || separation.distance > playerInteractionReach)
+            return false;
+
+        float distance = Mathf.Max(0f, separation.distance);
+        sqrDistance = distance * distance;
+        return true;
     }
 
     public int incrementCounter()

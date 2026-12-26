@@ -16,8 +16,6 @@ public class NPCPatrol : MonoBehaviour
 
     [Header("Waypoint Network")]
     [SerializeField] private bool useWaypointNetwork;
-    [Tooltip("Move directly along each waypoint edge instead of splitting travel into isometric diagonal legs.")]
-    [SerializeField] private bool followWaypointEdgesDirectly = true;
     [SerializeField] private NPCWaypoint startingWaypoint;
 
     [Header("Simple Patrol")]
@@ -29,12 +27,12 @@ public class NPCPatrol : MonoBehaviour
     private NPCMover mover;
     private Coroutine waitRoutine;
     private int currentWaypointIndex;
+    private int lastReachedSimpleIndex = -1;
     private int patrolDirection = 1;
     private bool isPatrolling;
     private NPCWaypoint targetNetworkWaypoint;
     private NPCWaypoint lastReachedNetworkWaypoint;
     private NPCWaypoint previousNetworkWaypoint;
-    private bool targetIsBlockedAlternative;
     private bool isReturningToReroute;
     private NPCWaypoint blockedDestinationToAvoid;
     private NPCWaypoint navigationDestination;
@@ -43,8 +41,11 @@ public class NPCPatrol : MonoBehaviour
     public bool IsSuspended { get; private set; }
     public bool PatrolOnStart => patrolOnStart;
     public bool UsesWaypointNetwork => useWaypointNetwork;
-    public NPCWaypoint CurrentNetworkWaypoint => lastReachedNetworkWaypoint;
-    public bool LastWaypointWasBlockedAlternative { get; private set; }
+    // A room timer may fire between any two physics ticks. A waypoint we
+    // departed from is only history until we actually arrive there again.
+    public NPCWaypoint CurrentNetworkWaypoint =>
+        isPatrolling && lastReachedNetworkWaypoint != null &&
+        mover.IsStandingAt(lastReachedNetworkWaypoint.transform) ? lastReachedNetworkWaypoint : null;
     public NPCWaypoint NavigationDestination => navigationDestination;
 
     private void Awake()
@@ -60,7 +61,7 @@ public class NPCPatrol : MonoBehaviour
 
     private void Start()
     {
-        if (patrolOnStart &&
+        if (patrolOnStart && !isPatrolling &&
             (!TryGetComponent(out NPCFixedRoute fixedRoute) || !fixedRoute.IsFollowingRoute))
         {
             BeginPatrol();
@@ -96,12 +97,11 @@ public class NPCPatrol : MonoBehaviour
             waitRoutine = null;
         }
 
-        currentWaypointIndex = 0;
+        currentWaypointIndex = waypoints == null ? -1 : Array.FindIndex(waypoints, point => point != null);
+        lastReachedSimpleIndex = -1;
         patrolDirection = 1;
         previousNetworkWaypoint = null;
         lastReachedNetworkWaypoint = null;
-        targetIsBlockedAlternative = false;
-        LastWaypointWasBlockedAlternative = false;
         isReturningToReroute = false;
         blockedDestinationToAvoid = null;
         navigationDestination = null;
@@ -175,25 +175,30 @@ public class NPCPatrol : MonoBehaviour
 
     private void HandleArrived()
     {
-        if (!isPatrolling)
+        if (!isPatrolling || mover.HasDestination)
             return;
 
-        if (useWaypointNetwork && isReturningToReroute)
-        {
-            isReturningToReroute = false;
-            TryContinueBlockedReroute();
-            return;
-        }
-
+        bool returned = isReturningToReroute;
+        isReturningToReroute = false;
         if (useWaypointNetwork)
         {
-            previousNetworkWaypoint = lastReachedNetworkWaypoint;
+            if (!returned)
+                previousNetworkWaypoint = lastReachedNetworkWaypoint;
             lastReachedNetworkWaypoint = targetNetworkWaypoint;
-            LastWaypointWasBlockedAlternative = targetIsBlockedAlternative;
             WaypointReached?.Invoke(lastReachedNetworkWaypoint);
 
             if (!isPatrolling)
                 return;
+        }
+        else
+        {
+            lastReachedSimpleIndex = currentWaypointIndex;
+        }
+
+        if (returned)
+        {
+            AdvancePatrol();
+            return;
         }
 
         float waitDuration = GetCurrentWaypointWaitTime();
@@ -208,7 +213,7 @@ public class NPCPatrol : MonoBehaviour
         {
             reachedWaypoint = lastReachedNetworkWaypoint;
         }
-        else if (waypoints != null && currentWaypointIndex < waypoints.Length &&
+        else if (waypoints != null && currentWaypointIndex >= 0 && currentWaypointIndex < waypoints.Length &&
                  waypoints[currentWaypointIndex] != null)
         {
             waypoints[currentWaypointIndex].TryGetComponent(out reachedWaypoint);
@@ -255,74 +260,62 @@ public class NPCPatrol : MonoBehaviour
 
         if (useWaypointNetwork)
         {
-            NPCWaypoint nextWaypoint;
-
-            if (navigationDestination == null)
-            {
-                nextWaypoint = ChooseNeighbour(null);
-            }
-            else if (lastReachedNetworkWaypoint == navigationDestination)
-            {
+            if (lastReachedNetworkWaypoint == navigationDestination)
                 navigationDestination = null;
-                nextWaypoint = lastReachedNetworkWaypoint;
-            }
-            else
+
+            NPCWaypoint nextWaypoint = ChooseNextStep(blockedDestinationToAvoid);
+            if (nextWaypoint == null && blockedDestinationToAvoid != null)
+                nextWaypoint = ChooseNextStep(null);
+
+            if (nextWaypoint == null)
             {
-                TryFindNextStep(
-                    lastReachedNetworkWaypoint,
-                    navigationDestination,
-                    null,
-                    out nextWaypoint);
+                waitRoutine = StartCoroutine(WaitThenAdvance(BlockedRerouteRetryDelay));
+                return;
             }
 
-            targetNetworkWaypoint = nextWaypoint != null
-                ? nextWaypoint
-                : lastReachedNetworkWaypoint;
-            targetIsBlockedAlternative = false;
+            targetNetworkWaypoint = nextWaypoint;
+            blockedDestinationToAvoid = null;
         }
-        else
-            AdvanceSimplePatrol();
+        else if (!TryAdvanceSimplePatrol())
+        {
+            waitRoutine = StartCoroutine(WaitThenAdvance(BlockedRerouteRetryDelay));
+            return;
+        }
 
         MoveToCurrentTarget();
     }
 
     private void HandleBlocked()
     {
-        if (!isPatrolling ||
-            !useWaypointNetwork ||
-            lastReachedNetworkWaypoint == null ||
-            isReturningToReroute)
-        {
+        if (!isPatrolling || isReturningToReroute)
             return;
+
+        if (useWaypointNetwork)
+        {
+            if (lastReachedNetworkWaypoint == null)
+                return;
+            blockedDestinationToAvoid = targetNetworkWaypoint;
+            targetNetworkWaypoint = lastReachedNetworkWaypoint;
+        }
+        else
+        {
+            if (lastReachedSimpleIndex < 0)
+                return;
+            currentWaypointIndex = lastReachedSimpleIndex;
+            patrolDirection *= -1;
         }
 
-        blockedDestinationToAvoid = targetNetworkWaypoint;
         isReturningToReroute = true;
-        targetNetworkWaypoint = lastReachedNetworkWaypoint;
-        MoveAlongWaypointEdge(lastReachedNetworkWaypoint.transform);
+        mover.RetracePatrolSegment(GetCurrentTarget());
     }
 
-    private void TryContinueBlockedReroute()
+    private NPCWaypoint ChooseNextStep(NPCWaypoint excludedFirstStep)
     {
-        NPCWaypoint alternative = navigationDestination != null &&
-                                  TryFindNextStep(
-                                      lastReachedNetworkWaypoint,
-                                      navigationDestination,
-                                      blockedDestinationToAvoid,
-                                      out NPCWaypoint directedAlternative)
-            ? directedAlternative
-            : navigationDestination == null
-                ? ChooseNeighbour(blockedDestinationToAvoid)
-                : null;
-        if (alternative == null)
-        {
-            waitRoutine = StartCoroutine(RetryBlockedReroute());
-            return;
-        }
+        if (navigationDestination == null)
+            return ChooseNeighbour(excludedFirstStep);
 
-        targetNetworkWaypoint = alternative;
-        targetIsBlockedAlternative = true;
-        MoveAlongWaypointEdge(targetNetworkWaypoint.transform);
+        TryFindNextStep(lastReachedNetworkWaypoint, navigationDestination, excludedFirstStep, out NPCWaypoint step);
+        return step;
     }
 
     private bool TryFindNextStep(
@@ -353,7 +346,7 @@ public class NPCPatrol : MonoBehaviour
                     continue;
 
                 if (current == start &&
-                    (neighbour == excludedFirstStep || mover.IsPathImmediatelyBlocked(neighbour.transform)))
+                    (neighbour == excludedFirstStep || mover.IsSegmentBlocked(neighbour.transform)))
                 {
                     continue;
                 }
@@ -375,15 +368,6 @@ public class NPCPatrol : MonoBehaviour
         }
 
         return false;
-    }
-
-    private IEnumerator RetryBlockedReroute()
-    {
-        yield return new WaitForSeconds(BlockedRerouteRetryDelay);
-        waitRoutine = null;
-
-        if (isPatrolling)
-            TryContinueBlockedReroute();
     }
 
     private NPCWaypoint ChooseNeighbour(NPCWaypoint excludedDestination)
@@ -417,7 +401,7 @@ public class NPCPatrol : MonoBehaviour
             if (neighbour != null &&
                 neighbour != avoidBacktrackingTo &&
                 neighbour != excludedDestination &&
-                !mover.IsPathImmediatelyBlocked(neighbour.transform))
+                !mover.IsSegmentBlocked(neighbour.transform))
             {
                 waypointChoices.Add(neighbour);
             }
@@ -429,8 +413,7 @@ public class NPCPatrol : MonoBehaviour
         if (useWaypointNetwork)
             return targetNetworkWaypoint != null ? targetNetworkWaypoint.transform : null;
 
-        SkipNullSimpleWaypoints();
-        return waypoints != null && waypoints.Length > 0
+        return currentWaypointIndex >= 0 && waypoints != null && currentWaypointIndex < waypoints.Length
             ? waypoints[currentWaypointIndex]
             : null;
     }
@@ -444,57 +427,41 @@ public class NPCPatrol : MonoBehaviour
             return;
         }
 
-        if (useWaypointNetwork)
-        {
-            MoveAlongWaypointEdge(target);
-            return;
-        }
-
-        mover.MoveTo(target);
+        mover.MoveAlongPatrolSegment(target);
     }
 
-    private void MoveAlongWaypointEdge(Transform target)
+    private bool TryAdvanceSimplePatrol()
     {
-        if (followWaypointEdgesDirectly)
-        {
-            mover.MoveDirectlyTo(target);
-            return;
-        }
+        if (TrySelectSimpleNeighbour(patrolDirection))
+            return true;
 
-        mover.MoveTo(target);
+        if (!TrySelectSimpleNeighbour(-patrolDirection))
+            return false;
+
+        patrolDirection *= -1;
+        return true;
     }
 
-    private void AdvanceSimplePatrol()
+    private bool TrySelectSimpleNeighbour(int direction)
     {
         if (waypoints == null || waypoints.Length == 0)
-            return;
+            return false;
 
-        if (!pingPongPatrol || waypoints.Length <= 1)
+        int index = currentWaypointIndex;
+        for (int i = 1; i < waypoints.Length; i++)
         {
-            currentWaypointIndex = (currentWaypointIndex + 1) % waypoints.Length;
-            return;
+            index += direction;
+            if (pingPongPatrol && (index < 0 || index >= waypoints.Length))
+                return false;
+            index = (index + waypoints.Length) % waypoints.Length;
+            if (waypoints[index] == null)
+                continue;
+            if (mover.IsSegmentBlocked(waypoints[index]))
+                return false;
+
+            currentWaypointIndex = index;
+            return true;
         }
-
-        int nextWaypointIndex = currentWaypointIndex + patrolDirection;
-        if (nextWaypointIndex < 0 || nextWaypointIndex >= waypoints.Length)
-        {
-            patrolDirection *= -1;
-            nextWaypointIndex = currentWaypointIndex + patrolDirection;
-        }
-
-        currentWaypointIndex = nextWaypointIndex;
-    }
-
-    private void SkipNullSimpleWaypoints()
-    {
-        if (waypoints == null || waypoints.Length == 0)
-            return;
-
-        int checkedWaypoints = 0;
-        while (waypoints[currentWaypointIndex] == null && checkedWaypoints < waypoints.Length)
-        {
-            AdvanceSimplePatrol();
-            checkedWaypoints++;
-        }
+        return false;
     }
 }

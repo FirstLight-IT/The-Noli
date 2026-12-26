@@ -25,6 +25,7 @@ public sealed class SocialInterruptionMinigame : MonoBehaviour
     [SerializeField] private RectTransform chordTemplate;
 
     [Header("Hierarchy UI")]
+    [SerializeField] private TMP_Text titleText;
     [SerializeField] private TMP_Text chordCountText;
     [SerializeField] private TMP_Text instructionText;
     [SerializeField] private TMP_Text feedbackText;
@@ -64,6 +65,8 @@ public sealed class SocialInterruptionMinigame : MonoBehaviour
     private bool gameComplete;
     private bool isConfigured;
     private bool waitingForStart;
+
+    private static string GameTitle => GameLanguage.IsFilipino ? "PAGSINGIT SA USAPAN" : "SOCIAL INTERRUPTION";
 
     public int CompletedChords => completedChords;
 
@@ -140,12 +143,14 @@ public sealed class SocialInterruptionMinigame : MonoBehaviour
                     receivedPressCount);
                 ResolveChord(
                     isExactChord ? SocialInterruptionChordResult.Perfect : SocialInterruptionChordResult.WrongChord,
-                    isExactChord ? "Perfect chord!" : "Press only the two shown keys!");
+                    isExactChord
+                        ? (GameLanguage.IsFilipino ? "Saktong-sakto!" : "Perfect chord!")
+                        : (GameLanguage.IsFilipino ? "Ang dalawang ipinakita lang ang pindutin!" : "Press only the two shown keys!"));
             }
         }
 
         if (chordActive && activeChord.anchoredPosition.y > HitFrameY + hitWindow)
-            ResolveChord(SocialInterruptionChordResult.Miss, "Miss!");
+            ResolveChord(SocialInterruptionChordResult.Miss, GameLanguage.IsFilipino ? "Lumampas na!" : "Miss!");
     }
 
     public void StartGame()
@@ -185,18 +190,18 @@ public sealed class SocialInterruptionMinigame : MonoBehaviour
         float distanceFromFrame = activeChord.anchoredPosition.y - HitFrameY;
         if (distanceFromFrame < -hitWindow)
         {
-            ResolveChord(SocialInterruptionChordResult.TooEarly, "Too early!");
+            ResolveChord(SocialInterruptionChordResult.TooEarly, GameLanguage.IsFilipino ? "Masyadong maaga!" : "Too early!");
             return;
         }
         if (distanceFromFrame > hitWindow)
         {
-            ResolveChord(SocialInterruptionChordResult.Miss, "Miss!");
+            ResolveChord(SocialInterruptionChordResult.Miss, GameLanguage.IsFilipino ? "Lumampas na!" : "Miss!");
             return;
         }
 
         if (input != firstInput && input != secondInput)
         {
-            ResolveChord(SocialInterruptionChordResult.WrongChord, "Wrong chord!");
+            ResolveChord(SocialInterruptionChordResult.WrongChord, GameLanguage.IsFilipino ? "Maling pares!" : "Wrong chord!");
             return;
         }
 
@@ -205,7 +210,7 @@ public sealed class SocialInterruptionMinigame : MonoBehaviour
         receivedPressCount++;
         if (receivedPressCount > 2)
         {
-            ResolveChord(SocialInterruptionChordResult.WrongChord, "Too many keys!");
+            ResolveChord(SocialInterruptionChordResult.WrongChord, GameLanguage.IsFilipino ? "Sobra ang napindot!" : "Too many keys!");
             return;
         }
         chordPresses.Add(input);
@@ -290,7 +295,9 @@ public sealed class SocialInterruptionMinigame : MonoBehaviour
         if (completedChords >= chordsToWin)
         {
             gameComplete = true;
-            ShowResultCard("Congratulations!", "You handled every prompt.\n\n" + MinigameInputLabels.ReturnPrompt(), "RETURN");
+            string title = GameLanguage.IsFilipino ? "Mahusay!" : "Congratulations!";
+            string body = GameLanguage.IsFilipino ? "Natapatan mo ang lahat ng pares." : "You handled every prompt.";
+            ShowResultCard(title, body + "\n\n" + MinigameInputLabels.ReturnPrompt(), MinigameInputLabels.ReturnLabel);
             onGameCompleted?.Invoke();
         }
         else
@@ -304,16 +311,25 @@ public sealed class SocialInterruptionMinigame : MonoBehaviour
     {
         waitingForStart = true;
         gameComplete = false;
-        ShowResultCard("SOCIAL INTERRUPTION",
-            GetControlInstruction() + "\n\n" + MinigameInputLabels.StartPrompt(), "START");
+        if (titleText != null)
+            titleText.text = GameTitle;
+        if (instructionText != null)
+            instructionText.text = GetControlInstruction();
+        RefreshChordCount();
+        ShowResultCard(GameTitle,
+            GetControlInstruction() + "\n\n" + MinigameInputLabels.StartPrompt(), MinigameInputLabels.StartLabel);
     }
 
     private static string GetControlInstruction()
     {
         string actionKeys = $"{MinigameInputLabels.Q}/{MinigameInputLabels.E}";
-        return MinigameInputLabels.UsesTouch
-            ? $"Tap both shown buttons together when the notes reach the hit zone. Use the arrows and {actionKeys}."
-            : $"Press both shown keys together when the notes reach the hit zone. Use the arrow keys or WASD, plus {actionKeys}.";
+        return (GameLanguage.IsFilipino, MinigameInputLabels.UsesTouch) switch
+        {
+            (true, true) => $"Sabay na pindutin ang dalawang button pagpasok ng pares sa dilaw na kahon. Gamitin ang mga palaso at {actionKeys}.",
+            (true, false) => $"Sabay na pindutin ang dalawang key pagpasok ng pares sa dilaw na kahon. Gamitin ang mga arrow key o WASD, at {actionKeys}.",
+            (false, true) => $"Tap both shown buttons together when the notes reach the hit zone. Use the arrows and {actionKeys}.",
+            _ => $"Press both shown keys together when the notes reach the hit zone. Use the arrow keys or WASD, plus {actionKeys}."
+        };
     }
 
     private void ShowResultCard(string title, string body, string action)
@@ -380,8 +396,11 @@ public sealed class SocialInterruptionMinigame : MonoBehaviour
 
     private void RefreshChordCount()
     {
-        if (chordCountText != null)
-            chordCountText.text = $"CHORD {Mathf.Min(completedChords + 1, chordsToWin)} / {chordsToWin}";
+        if (chordCountText == null)
+            return;
+
+        string label = GameLanguage.IsFilipino ? "PARES" : "CHORD";
+        chordCountText.text = $"{label} {Mathf.Min(completedChords + 1, chordsToWin)} / {chordsToWin}";
     }
 
     private void SetFeedback(string message)

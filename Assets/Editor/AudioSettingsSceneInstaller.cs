@@ -99,7 +99,7 @@ public static class AudioSettingsSceneInstaller
         musicObject.transform.SetParent(controllerObject.transform, false);
         AudioSource source = musicObject.AddComponent<AudioSource>();
         source.clip = AssetDatabase.LoadAssetAtPath<AudioClip>(MusicPath);
-        source.playOnAwake = true;
+        source.playOnAwake = false;
         source.loop = true;
         source.spatialBlend = 0f;
         source.dopplerLevel = 0f;
@@ -111,6 +111,8 @@ public static class AudioSettingsSceneInstaller
         volumeSerialized.FindProperty("channel").enumValueIndex =
             (int)GameAudioChannel.Music;
         volumeSerialized.FindProperty("baseVolume").floatValue = 0.75f;
+        volumeSerialized.FindProperty("startupFadeDuration").floatValue = 0.4f;
+        volumeSerialized.FindProperty("startupTime").floatValue = 1.9f;
         volumeSerialized.ApplyModifiedPropertiesWithoutUndo();
 
         panel.Close();

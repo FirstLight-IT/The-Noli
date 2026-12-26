@@ -14,7 +14,11 @@ public class NPCFixedRoute : MonoBehaviour
         [SerializeField] private bool overrideArrivalFacing;
         [SerializeField] private NPCFacingDirection arrivalFacing = NPCFacingDirection.South;
 
+        [Tooltip("Resume an in-progress route when loading an existing save.")]
+        [SerializeField] private bool restoreSavedProgress = true;
+
         public string RouteId => routeId;
+        public bool RestoreSavedProgress => restoreSavedProgress;
         public Transform[] RoutePoints => routePoints;
         public bool OverrideArrivalFacing => overrideArrivalFacing;
         public NPCFacingDirection ArrivalFacing => arrivalFacing;
@@ -42,6 +46,7 @@ public class NPCFixedRoute : MonoBehaviour
     private bool isFollowingRoute;
     private RouteDefinition activeRoute;
     private bool shouldResumePatrol;
+    private bool isRoomTransition;
     private bool hasInteractionLock;
     private bool interactionWasEnabled;
 
@@ -138,9 +143,13 @@ public class NPCFixedRoute : MonoBehaviour
 
     public bool TryRestoreProgress(NPCFixedRouteSaveData progress)
     {
-        if (progress?.position == null ||
-            !TryGetRoute(progress.routeId, out RouteDefinition route) ||
-            route.RoutePoints == null ||
+        if (progress?.position == null || !TryGetRoute(progress.routeId, out RouteDefinition route))
+            return false;
+
+        if (!route.RestoreSavedProgress)
+            return true;
+
+        if (route.RoutePoints == null ||
             progress.nextPointIndex < 0 ||
             progress.nextPointIndex >= route.RoutePoints.Length ||
             route.RoutePoints[progress.nextPointIndex] == null)
@@ -191,7 +200,7 @@ public class NPCFixedRoute : MonoBehaviour
         Physics2D.SyncTransforms();
     }
 
-    public bool TryBeginRoute(string routeId)
+    public bool TryBeginRoute(string routeId, int firstPointIndex = 0)
     {
         if (!TryGetRoute(routeId, out RouteDefinition route))
         {
@@ -199,7 +208,10 @@ public class NPCFixedRoute : MonoBehaviour
             return false;
         }
 
-        return TryBeginRoute(route.RoutePoints, true, route);
+        if (firstPointIndex < 0 || route.RoutePoints == null || firstPointIndex >= route.RoutePoints.Length)
+            return false;
+
+        return TryBeginRoute(route.RoutePoints, true, route, firstPointIndex);
     }
 
     public bool TryDisableInteractionUntilRouteCompletes()
@@ -224,11 +236,23 @@ public class NPCFixedRoute : MonoBehaviour
         return TryBeginRoute(requestedRoutePoints, allowPatrolResume, null);
     }
 
+    public bool TryGetRoutePoints(string routeId, out Transform[] points)
+    {
+        points = TryGetRoute(routeId, out RouteDefinition route) ? route.RoutePoints : null;
+        return points != null && points.Length > 0;
+    }
+
+    public bool TryBeginRoomTransition(Transform[] routePoints)
+    {
+        return TryBeginRoute(routePoints, false, null, roomTransition: true);
+    }
+
     private bool TryBeginRoute(
         Transform[] requestedRoutePoints,
         bool allowPatrolResume,
         RouteDefinition route,
-        int pointIndex = 0)
+        int pointIndex = 0,
+        bool roomTransition = false)
     {
         if (requestedRoutePoints == null || requestedRoutePoints.Length == 0)
         {
@@ -253,6 +277,7 @@ public class NPCFixedRoute : MonoBehaviour
         currentPointIndex = pointIndex;
         activeRoute = route;
         activeRoutePoints = requestedRoutePoints;
+        isRoomTransition = roomTransition;
         isFollowingRoute = true;
         MoveToCurrentPoint();
         return true;
@@ -410,7 +435,10 @@ public class NPCFixedRoute : MonoBehaviour
             return;
         }
 
-        mover.MoveTo(activeRoutePoints[currentPointIndex]);
+        if (isRoomTransition)
+            mover.MoveAlongPatrolSegment(activeRoutePoints[currentPointIndex]);
+        else
+            mover.MoveTo(activeRoutePoints[currentPointIndex]);
     }
 
     private void CompleteRoute()

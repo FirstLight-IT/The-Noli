@@ -117,6 +117,10 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 5850646596006566767, guid: 6b77bf7bf5a0be941869efce0ab20e1f, type: 3}
+      propertyPath: movementSpeed
+      value: 1.95
+      objectReference: {fileID: 0}
+    - target: {fileID: 5850646596006566767, guid: 6b77bf7bf5a0be941869efce0ab20e1f, type: 3}
       propertyPath: isometricMovementOnly
       value: 1
       objectReference: {fileID: 0}

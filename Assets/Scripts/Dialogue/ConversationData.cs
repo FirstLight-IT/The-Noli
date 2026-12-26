@@ -121,6 +121,7 @@ public static class GameLanguage
     private const string DefaultCode = "en";
 
     public static string CurrentCode => PlayerPrefs.GetString(PreferenceKey, DefaultCode);
+    public static bool IsFilipino => string.Equals(CurrentCode, "fil", System.StringComparison.OrdinalIgnoreCase);
 
     public static void Set(string languageCode)
     {

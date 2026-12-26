@@ -1,6 +1,5 @@
 using System;
 using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 [DisallowMultipleComponent]
@@ -136,9 +135,9 @@ public class NPCMultiRoomPatrol : MonoBehaviour
         roomTimerRoutine = null;
         mayLeaveCurrentRoom = true;
 
-        if (IsAtAssignedExit(patrol.CurrentNetworkWaypoint))
+        if (IsAtAssignedExit())
         {
-            BeginTransition(rooms[currentRoomIndex].exitWaypoint);
+            BeginTransition();
             yield break;
         }
 
@@ -152,9 +151,9 @@ public class NPCMultiRoomPatrol : MonoBehaviour
             return;
         }
 
-        if (IsAtAssignedExit(waypoint))
+        if (IsAtAssignedExit())
         {
-            BeginTransition(waypoint);
+            BeginTransition();
             return;
         }
 
@@ -173,7 +172,7 @@ public class NPCMultiRoomPatrol : MonoBehaviour
             this);
     }
 
-    private bool IsAtAssignedExit(NPCWaypoint waypoint)
+    private bool IsAtAssignedExit()
     {
         if (rooms == null ||
             currentRoomIndex < 0 ||
@@ -184,33 +183,13 @@ public class NPCMultiRoomPatrol : MonoBehaviour
 
         RoomStage room = rooms[currentRoomIndex];
         return room != null &&
-               waypoint != null &&
-               waypoint == room.exitWaypoint &&
-               patrol.CurrentNetworkWaypoint == room.exitWaypoint &&
-               !patrol.LastWaypointWasBlockedAlternative;
+               room.exitWaypoint != null &&
+               patrol.CurrentNetworkWaypoint == room.exitWaypoint;
     }
 
-    private void BeginTransition(NPCWaypoint departureWaypoint)
+    private void BeginTransition()
     {
         RoomStage room = rooms[currentRoomIndex];
-        if (!IsAtAssignedExit(departureWaypoint))
-        {
-            Debug.LogError(
-                $"{gameObject.name} was prevented from starting the {room.roomName} door route " +
-                "because it has not physically reached the assigned exit waypoint.",
-                this);
-            return;
-        }
-
-        if (!TryBuildTransitionRoute(departureWaypoint, room, out Transform[] transitionRoute))
-        {
-            Debug.LogError(
-                $"{gameObject.name} cannot reach the {room.roomName} exit through its waypoint network.",
-                this);
-            isRunning = false;
-            mayLeaveCurrentRoom = false;
-            return;
-        }
 
         mayLeaveCurrentRoom = false;
         isTransitioning = true;
@@ -218,7 +197,7 @@ public class NPCMultiRoomPatrol : MonoBehaviour
         patrol.ClearNavigationDestination();
         patrol.SuspendPatrol();
 
-        StartCoroutine(BeginFixedRouteAfterArrival(transitionRoute, room.roomName));
+        StartCoroutine(BeginFixedRouteAfterArrival(room.routeToNextRoom, room.roomName));
     }
 
     private IEnumerator BeginFixedRouteAfterArrival(Transform[] transitionRoute, string roomName)
@@ -231,7 +210,7 @@ public class NPCMultiRoomPatrol : MonoBehaviour
         if (!isRunning || !isTransitioning)
             yield break;
 
-        if (fixedRoute.TryBeginRoute(transitionRoute, false))
+        if (fixedRoute.TryBeginRoomTransition(transitionRoute))
             yield break;
 
         Debug.LogError(
@@ -242,87 +221,9 @@ public class NPCMultiRoomPatrol : MonoBehaviour
         isTransitioning = false;
     }
 
-    private static bool TryBuildTransitionRoute(
-        NPCWaypoint departureWaypoint,
-        RoomStage room,
-        out Transform[] transitionRoute)
-    {
-        transitionRoute = Array.Empty<Transform>();
-
-        if (departureWaypoint == null ||
-            room == null ||
-            room.exitWaypoint == null ||
-            room.routeToNextRoom == null ||
-            room.routeToNextRoom.Length == 0 ||
-            !TryBuildWaypointPath(departureWaypoint, room.exitWaypoint, out List<NPCWaypoint> waypointPath))
-        {
-            return false;
-        }
-
-        List<Transform> routePoints = new(
-            waypointPath.Count + room.routeToNextRoom.Length);
-
-        foreach (NPCWaypoint waypoint in waypointPath)
-            routePoints.Add(waypoint.transform);
-
-        routePoints.AddRange(room.routeToNextRoom);
-        transitionRoute = routePoints.ToArray();
-        return transitionRoute.Length > 0;
-    }
-
-    private static bool TryBuildWaypointPath(
-        NPCWaypoint start,
-        NPCWaypoint destination,
-        out List<NPCWaypoint> path)
-    {
-        path = new List<NPCWaypoint>();
-
-        if (start == null || destination == null)
-            return false;
-
-        if (start == destination)
-            return true;
-
-        Queue<NPCWaypoint> searchQueue = new();
-        Dictionary<NPCWaypoint, NPCWaypoint> previousWaypoints = new();
-        searchQueue.Enqueue(start);
-        previousWaypoints.Add(start, null);
-
-        while (searchQueue.Count > 0)
-        {
-            NPCWaypoint current = searchQueue.Dequeue();
-            if (current.Neighbours == null)
-                continue;
-
-            foreach (NPCWaypoint neighbour in current.Neighbours)
-            {
-                if (neighbour == null || previousWaypoints.ContainsKey(neighbour))
-                    continue;
-
-                previousWaypoints.Add(neighbour, current);
-                if (neighbour == destination)
-                {
-                    NPCWaypoint pathWaypoint = destination;
-                    while (pathWaypoint != start)
-                    {
-                        path.Add(pathWaypoint);
-                        pathWaypoint = previousWaypoints[pathWaypoint];
-                    }
-
-                    path.Reverse();
-                    return true;
-                }
-
-                searchQueue.Enqueue(neighbour);
-            }
-        }
-
-        return false;
-    }
-
     private void HandleTransitionCompleted()
     {
-        if (!isRunning)
+        if (!isRunning || !isTransitioning)
             return;
 
         currentRoomIndex++;

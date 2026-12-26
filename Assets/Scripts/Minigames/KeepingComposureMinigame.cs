@@ -30,6 +30,10 @@ public sealed class KeepingComposureMinigame : MonoBehaviour
     [SerializeField] private RectTransform composureZone;
     [SerializeField] private Image composureZoneImage;
     [SerializeField] private Slider composureMeter;
+    [SerializeField] private TMP_Text titleText;
+    [SerializeField] private TMP_Text subtitleText;
+    [SerializeField] private TMP_Text speakerNameText;
+    [SerializeField] private TMP_Text ibarraStateText;
     [SerializeField] private TMP_Text instructionText;
     [SerializeField] private TMP_Text provocationText;
     [SerializeField] private TMP_Text feedbackText;
@@ -77,6 +81,8 @@ public sealed class KeepingComposureMinigame : MonoBehaviour
     private bool isConfigured;
     private bool usesFilipino;
     private bool waitingForStart;
+
+    private string GameTitle => usesFilipino ? "PANATILIHIN ANG HINAHON" : "KEEPING COMPOSURE";
 
     public float Composure => composure;
     public bool IsComplete { get; private set; }
@@ -150,7 +156,7 @@ public sealed class KeepingComposureMinigame : MonoBehaviour
         }
 
         waitingForStart = false;
-        usesFilipino = string.Equals(GameLanguage.CurrentCode, "fil", System.StringComparison.OrdinalIgnoreCase);
+        usesFilipino = GameLanguage.IsFilipino;
         composure = startingComposure;
         composureVelocity = 0f;
         pointerHeld = false;
@@ -166,13 +172,7 @@ public sealed class KeepingComposureMinigame : MonoBehaviour
 
         if (resultPanel != null)
             resultPanel.SetActive(false);
-        if (instructionText != null)
-            instructionText.text = usesFilipino
-                ? "PIGILAN para UMAKYAT  •  BITAWAN para BUMABA"
-                : "HOLD to RISE  •  RELEASE to FALL";
-        if (feedbackText != null)
-            feedbackText.text = usesFilipino ? "Panatilihin ang tukso sa loob ng kontrol." : "Keep the bait inside your control.";
-
+        RefreshInstructions();
         SetProvocationLine();
         RefreshPresentation(false);
     }
@@ -328,16 +328,19 @@ public sealed class KeepingComposureMinigame : MonoBehaviour
         if (resultTitleText != null)
             resultTitleText.text = usesFilipino ? "NANATILING MAHINAHON" : "COMPOSURE KEPT";
         if (resultBodyText != null)
-            resultBodyText.text = usesFilipino
-                ? "Binabati kita! Hindi ka napadala sa pang-uudyok ni Padre Damaso.\n\n" + MinigameInputLabels.ReturnPrompt(usesFilipino)
-                : "Congratulations! You refused to give Fray Damaso the reaction he wanted.\n\n" + MinigameInputLabels.ReturnPrompt(usesFilipino);
-        SetActionButtonLabel("RETURN");
+        {
+            string message = usesFilipino
+                ? "Binabati kita! Hindi ka napadala sa pang-uudyok ni Padre Damaso."
+                : "Congratulations! You refused to give Fray Damaso the reaction he wanted.";
+            resultBodyText.text = message + "\n\n" + MinigameInputLabels.ReturnPrompt();
+        }
+        SetActionButtonLabel(MinigameInputLabels.ReturnLabel);
         onGameCompleted?.Invoke();
     }
 
     private void ShowStartPrompt()
     {
-        usesFilipino = string.Equals(GameLanguage.CurrentCode, "fil", System.StringComparison.OrdinalIgnoreCase);
+        usesFilipino = GameLanguage.IsFilipino;
         waitingForStart = true;
         IsComplete = false;
         int percentage = Mathf.RoundToInt(startingComposure * 100f);
@@ -345,19 +348,39 @@ public sealed class KeepingComposureMinigame : MonoBehaviour
         ibarraVisual?.ShowComposure(percentage);
         if (resultPanel != null)
             resultPanel.SetActive(true);
+        RefreshInstructions();
+        SetProvocationLine();
         if (resultTitleText != null)
-            resultTitleText.text = usesFilipino ? "PANATILIHIN ANG HINAHON" : "KEEPING COMPOSURE";
+            resultTitleText.text = GameTitle;
         if (resultBodyText != null)
-            resultBodyText.text = GetControlInstruction() + "\n\n" + MinigameInputLabels.StartPrompt(usesFilipino);
-        SetActionButtonLabel("START");
+            resultBodyText.text = GetControlInstruction() + "\n\n" + MinigameInputLabels.StartPrompt();
+        SetActionButtonLabel(MinigameInputLabels.StartLabel);
+    }
+
+    private void RefreshInstructions()
+    {
+        if (titleText != null)
+            titleText.text = GameTitle;
+        if (subtitleText != null)
+            subtitleText.text = usesFilipino ? "Huwag magpadala sa pang-uudyok ni Padre Damaso" : "Resist Fray Damaso's provocation";
+        if (speakerNameText != null)
+            speakerNameText.text = usesFilipino ? "PADRE DAMASO" : "FRAY DAMASO";
+        if (ibarraStateText != null)
+            ibarraStateText.text = usesFilipino ? "IBARRA  •  MANATILING MAHINAHON" : "IBARRA  •  REMAIN CALM";
+        if (instructionText != null)
+            instructionText.text = usesFilipino
+                ? "DIINAN para TUMAAS  •  BITAWAN para BUMABA"
+                : "HOLD to RISE  •  RELEASE to FALL";
+        if (feedbackText != null)
+            feedbackText.text = usesFilipino ? "Itapat ang bar sa gintong smiley." : "Keep the gold smiley inside the bar.";
     }
 
     private string GetControlInstruction()
     {
         return (usesFilipino, MinigameInputLabels.UsesTouch) switch
         {
-            (true, true) => "Pindutin nang matagal ang asul na smiley para itaas ang bar. Panatilihin ang gintong smiley sa loob nito.",
-            (true, false) => "Pindutin nang matagal ang Space, W, o ↑ para itaas ang bar. Panatilihin ang gintong smiley sa loob nito.",
+            (true, true) => "Diinan ang asul na smiley para tumaas ang bar. Bitawan para bumaba. Panatilihin sa loob ng bar ang gintong smiley.",
+            (true, false) => "Diinan ang Space, W, o ↑ para tumaas ang bar. Bitawan para bumaba. Panatilihin sa loob ng bar ang gintong smiley.",
             (false, true) => "Hold the blue smiley button to raise the bar. Keep the gold smiley inside it.",
             _ => "Hold Space, W, or Up Arrow to raise the bar. Keep the gold smiley inside it."
         };

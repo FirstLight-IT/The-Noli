@@ -25,7 +25,8 @@ public sealed class MissionAuthoringWindow : EditorWindow
         NPCMovement,
         EnterRoom,
         SpeakToAmbientNPCs,
-        Minigame
+        Minigame,
+        GuestArrival
     }
 
     [Serializable]
@@ -401,6 +402,13 @@ public sealed class MissionAuthoringWindow : EditorWindow
             case StepKind.MeetCharacters:
                 DrawCharacterTargets(step.characters);
                 break;
+            case StepKind.GuestArrival:
+                DrawMovementTargets(step.movementTargets);
+                EditorGUILayout.HelpBox(
+                    "Place each arriving NPC at their starting position in the scene, leave them inactive, " +
+                    "and assign a fixed route. Set the first walking waypoint on the generated step if needed.",
+                    MessageType.None);
+                break;
             case StepKind.NPCMovement:
                 DrawMovementTargets(step.movementTargets);
                 step.disableInteractionWhileMoving = EditorGUILayout.Toggle(
@@ -520,6 +528,7 @@ public sealed class MissionAuthoringWindow : EditorWindow
             case StepKind.MeetCharacters:
                 step.characters.Add(new CharacterTargetDraft());
                 break;
+            case StepKind.GuestArrival:
             case StepKind.NPCMovement:
                 step.movementTargets.Add(new MovementTargetDraft());
                 break;
@@ -750,6 +759,7 @@ public sealed class MissionAuthoringWindow : EditorWindow
                 if (!ValidateCharacterTargets(step.characters, prefix, out error))
                     return false;
                 break;
+            case StepKind.GuestArrival:
             case StepKind.NPCMovement:
                 if (!ValidateMovementTargets(step.movementTargets, prefix, out error))
                     return false;
@@ -1181,6 +1191,7 @@ public sealed class MissionAuthoringWindow : EditorWindow
             StepKind.InspectArtifacts => stepObject.AddComponent<InspectArtifactsMissionStep>(),
             StepKind.MeetCharacters => stepObject.AddComponent<MeetCharactersMissionStep>(),
             StepKind.NPCMovement => stepObject.AddComponent<NPCMovementMissionStep>(),
+            StepKind.GuestArrival => stepObject.AddComponent<GuestArrivalMissionStep>(),
             StepKind.EnterRoom => stepObject.AddComponent<EnterRoomMissionStep>(),
             StepKind.SpeakToAmbientNPCs => stepObject.AddComponent<SpeakToAmbientNPCsMissionStep>(),
             StepKind.Minigame => stepObject.AddComponent<MinigameMissionStep>(),
@@ -1205,6 +1216,9 @@ public sealed class MissionAuthoringWindow : EditorWindow
                 break;
             case StepKind.MeetCharacters:
                 ConfigureCharacterTargets(serializedStep.FindProperty("characters"), draft.characters);
+                break;
+            case StepKind.GuestArrival:
+                ConfigureMovementTargets(serializedStep.FindProperty("movementTargets"), draft.movementTargets);
                 break;
             case StepKind.NPCMovement:
                 ConfigureMovementTargets(serializedStep.FindProperty("movementTargets"), draft.movementTargets);

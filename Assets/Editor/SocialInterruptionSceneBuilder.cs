@@ -151,6 +151,7 @@ public static class SocialInterruptionSceneBuilder
         Set(serializedGame, "noteContainer", noteContainer);
         Set(serializedGame, "hitFrame", hitZone.GetComponent<RectTransform>());
         Set(serializedGame, "chordTemplate", chordTemplate);
+        Set(serializedGame, "titleText", title);
         Set(serializedGame, "chordCountText", chordCount);
         Set(serializedGame, "instructionText", instruction);
         Set(serializedGame, "feedbackText", feedback);

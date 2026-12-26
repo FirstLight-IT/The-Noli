@@ -173,12 +173,9 @@ public class PlayerMovement : MonoBehaviour
         if (clip == null)
             return;
 
-#if UNITY_STANDALONE_WIN
-        float volumeScale = RoomArea.HasPlayerInside("zaguan") ? 2f : 1f;
-        footsteps.PlayOneShot(clip, volumeScale);
-        playedZaguanFootstep = true;
-#else
         footsteps.PlayOneShot(clip);
+#if UNITY_STANDALONE_WIN
+        playedZaguanFootstep = true;
 #endif
     }
 
@@ -203,6 +200,7 @@ public class PlayerMovement : MonoBehaviour
                PauseMenuController.IsPaused ||
                ChapterController.IsChapterOpening ||
                ScreenFade.IsTransitioning ||
+               GuestArrivalMissionStep.IsArrivalPlaying ||
                AmbientNPC.IsHintCameraPanning ||
                (NarrationController.Instance != null && NarrationController.Instance.IsNarrationActive) ||
                (DialogueController.Instance != null && DialogueController.Instance.IsDialogueActive) ||

@@ -57,16 +57,20 @@ public class NPCMover : MonoBehaviour
     [SerializeField, Min(0f)] private float obstacleClearance = 0.05f;
     [SerializeField, Min(0f)] private float blockedNoticeDelay = 1f;
 
-    private readonly RaycastHit2D[] obstacleHits = new RaycastHit2D[8];
+    private readonly List<RaycastHit2D> obstacleHits = new(8);
 
     private Rigidbody2D body;
     private Animator animator;
     private Collider2D[] bodyColliders;
     private RigidbodyConstraints2D movementConstraints;
+    private RigidbodyType2D originalBodyType;
+    private bool originalFullContacts;
+    private bool followingPatrolSegment;
     private ContactFilter2D obstacleFilter;
     private Transform destination;
     private Vector2 isometricCorner;
     private bool hasIsometricCorner;
+    private bool patrolPassedCorner;
     private StairsTrigger activeSlope;
     private float blockedTime;
     private bool isPhysicsPaused;
@@ -88,6 +92,9 @@ public class NPCMover : MonoBehaviour
     public bool IsSitting => isSitting;
     public bool SupportsSittingAnimation => supportsSittingAnimation;
 
+    public bool IsStandingAt(Transform point) =>
+        !HasDestination && point != null && body.position == (Vector2)point.position;
+
     private void Awake()
     {
         body = GetComponent<Rigidbody2D>();
@@ -98,6 +105,8 @@ public class NPCMover : MonoBehaviour
         bodyColliders = GetComponentsInChildren<Collider2D>(true);
         body.mass = bodyMass;
         body.gravityScale = 0f;
+        originalBodyType = body.bodyType;
+        originalFullContacts = body.useFullKinematicContacts;
 
         movementConstraints = body.constraints | RigidbodyConstraints2D.FreezeRotation;
         body.constraints = movementConstraints;
@@ -143,27 +152,15 @@ public class NPCMover : MonoBehaviour
             ? isometricCorner
             : destination.position;
 
-        if (Vector2.Distance(currentPosition, destinationPosition) <= arrivalDistance)
-        {
-            body.position = destinationPosition;
-            ResetBlockedState();
-            StopBody();
+        Vector2 offset = destinationPosition - currentPosition;
+        float remainingDistance = offset.magnitude;
+        Vector2 direction = offset.normalized;
+        float checkDistance = Mathf.Min(remainingDistance,
+            movementSpeed * Time.fixedDeltaTime + obstacleClearance);
+        if (remainingDistance <= arrivalDistance)
+            checkDistance = remainingDistance;
 
-            if (hasIsometricCorner)
-            {
-                hasIsometricCorner = false;
-                return;
-            }
-
-            destination = null;
-            Arrived?.Invoke();
-            return;
-        }
-
-        Vector2 direction = (destinationPosition - currentPosition).normalized;
-        float checkDistance = movementSpeed * Time.fixedDeltaTime + obstacleClearance;
-
-        if (HasBlockingHit(direction, checkDistance))
+        if (direction != Vector2.zero && HasBlockingHit(currentPosition, direction, checkDistance))
         {
             StopBody();
             IsBlocked = true;
@@ -179,7 +176,23 @@ public class NPCMover : MonoBehaviour
         }
 
         ResetBlockedState();
-        float remainingDistance = Vector2.Distance(currentPosition, destinationPosition);
+        if (remainingDistance <= arrivalDistance)
+        {
+            body.position = destinationPosition;
+            StopBody();
+
+            if (hasIsometricCorner)
+            {
+                hasIsometricCorner = false;
+                patrolPassedCorner = followingPatrolSegment;
+                return;
+            }
+
+            destination = null;
+            Arrived?.Invoke();
+            return;
+        }
+
         float allowedSpeed = Mathf.Min(
             movementSpeed,
             remainingDistance / Time.fixedDeltaTime);
@@ -194,6 +207,7 @@ public class NPCMover : MonoBehaviour
 
     public void MoveTo(Transform newDestination)
     {
+        SetPatrolPhysics(false);
         destination = newDestination;
         PrepareIsometricPath();
         ResetBlockedState();
@@ -202,14 +216,45 @@ public class NPCMover : MonoBehaviour
             StopBody();
     }
 
+    public void MoveAlongPatrolSegment(Transform newDestination)
+    {
+        MoveDirectlyTo(newDestination);
+        hasIsometricCorner = destination != null &&
+            TryGetPatrolCorner(body.position, destination.position, out isometricCorner);
+    }
+
     public void MoveDirectlyTo(Transform newDestination)
     {
+        SetPatrolPhysics(true);
         destination = newDestination;
+        patrolPassedCorner = false;
         hasIsometricCorner = false;
         ResetBlockedState();
 
         if (destination == null)
             StopBody();
+    }
+
+    public void RetracePatrolSegment(Transform origin)
+    {
+        // A reversal on the second leg has to revisit the original corner.
+        // On the first leg the origin is already straight behind the NPC.
+        destination = origin;
+        hasIsometricCorner = patrolPassedCorner;
+        patrolPassedCorner = false;
+        ResetBlockedState();
+    }
+
+    private void SetPatrolPhysics(bool enabled)
+    {
+        if (followingPatrolSegment == enabled)
+            return;
+
+        // The sweep controls forward movement. A player pressing from the side
+        // must not displace the NPC, including while it waits at a waypoint.
+        followingPatrolSegment = enabled;
+        body.bodyType = enabled ? RigidbodyType2D.Kinematic : originalBodyType;
+        body.useFullKinematicContacts = enabled || originalFullContacts;
     }
 
     public void EnterSlope(StairsTrigger slope)
@@ -218,7 +263,8 @@ public class NPCMover : MonoBehaviour
             return;
 
         activeSlope = slope;
-        PrepareIsometricPath();
+        if (!followingPatrolSegment)
+            PrepareIsometricPath();
     }
 
     public void ExitSlope(StairsTrigger slope)
@@ -227,7 +273,8 @@ public class NPCMover : MonoBehaviour
             return;
 
         activeSlope = null;
-        PrepareIsometricPath();
+        if (!followingPatrolSegment)
+            PrepareIsometricPath();
     }
 
     public void Stop()
@@ -298,23 +345,28 @@ public class NPCMover : MonoBehaviour
         RefreshIdleFacing();
     }
 
-    public bool IsPathImmediatelyBlocked(Transform target)
+    public bool IsSegmentBlocked(Transform target)
     {
         if (target == null || body == null)
             return true;
 
-        // Network selection intentionally checks the direct connection, matching
-        // the original waypoint-network behaviour. Isometric path splitting only
-        // applies after a destination has been selected.
-        Vector2 direction = ((Vector2)target.position - body.position).normalized;
-        float checkDistance = obstacleClearance + 0.1f;
+        Vector2 start = body.position;
+        Vector2 end = target.position;
+        if (TryGetPatrolCorner(start, end, out Vector2 corner))
+            return IsLegBlocked(start, corner) || IsLegBlocked(corner, end);
 
-        return direction != Vector2.zero && HasBlockingHit(direction, checkDistance);
+        return IsLegBlocked(start, end);
     }
 
-    private bool HasBlockingHit(Vector2 direction, float distance)
+    private bool IsLegBlocked(Vector2 start, Vector2 end)
     {
-        int hitCount = body.Cast(direction, obstacleFilter, obstacleHits, distance);
+        Vector2 offset = end - start;
+        return offset != Vector2.zero && HasBlockingHit(start, offset.normalized, offset.magnitude);
+    }
+
+    private bool HasBlockingHit(Vector2 start, Vector2 direction, float distance)
+    {
+        int hitCount = body.Cast(start, body.rotation, direction, obstacleFilter, obstacleHits, distance);
 
         for (int i = 0; i < hitCount; i++)
         {
@@ -351,15 +403,26 @@ public class NPCMover : MonoBehaviour
         if (!isometricMovementOnly || destination == null || activeSlope != null)
             return;
 
-        isometricCorner = GetFirstIsometricPathPoint(body.position, destination.position);
+        isometricCorner = GetFirstIsometricPathPoint(body.position, destination.position, arrivalDistance);
         hasIsometricCorner = Vector2.Distance(isometricCorner, destination.position) > arrivalDistance;
     }
 
-    private Vector2 GetFirstIsometricPathPoint(Vector2 start, Vector2 end)
+    private bool TryGetPatrolCorner(Vector2 start, Vector2 end, out Vector2 corner)
     {
+        corner = end;
         if (!isometricMovementOnly)
-            return end;
+            return false;
 
+        // Choose the same bend for both directions of a waypoint connection.
+        bool forward = start.x < end.x || (start.x == end.x && start.y <= end.y);
+        corner = forward
+            ? GetFirstIsometricPathPoint(start, end, 0f)
+            : GetFirstIsometricPathPoint(end, start, 0f);
+        return corner != start && corner != end;
+    }
+
+    private Vector2 GetFirstIsometricPathPoint(Vector2 start, Vector2 end, float tolerance)
+    {
         float radians = diagonalAngle * Mathf.Deg2Rad;
         float cosine = Mathf.Max(0.01f, Mathf.Cos(radians));
         float sine = Mathf.Max(0.01f, Mathf.Sin(radians));
@@ -368,8 +431,8 @@ public class NPCMover : MonoBehaviour
         float rightAmount = (offset.x / cosine + offset.y / sine) * 0.5f;
         float leftAmount = (offset.y / sine - offset.x / cosine) * 0.5f;
 
-        if (Mathf.Abs(rightAmount) <= arrivalDistance ||
-            Mathf.Abs(leftAmount) <= arrivalDistance)
+        if (Mathf.Abs(rightAmount) <= tolerance ||
+            Mathf.Abs(leftAmount) <= tolerance)
         {
             return end;
         }
@@ -604,7 +667,7 @@ public class NPCMover : MonoBehaviour
             : cardinalHalfWidth;
     }
 
-    private static Vector2 GetFacingVector(NPCFacingDirection facing)
+    public static Vector2 GetFacingVector(NPCFacingDirection facing)
     {
         return facing switch
         {
@@ -632,6 +695,7 @@ public class NPCMover : MonoBehaviour
             return;
 
         StopBody();
+        SetPatrolPhysics(false);
         body.constraints = movementConstraints;
         isPhysicsPaused = false;
         activeSlope = null;

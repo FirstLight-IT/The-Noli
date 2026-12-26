@@ -2847,6 +2847,10 @@ MonoBehaviour:
   composureZone: {fileID: 1890654485}
   composureZoneImage: {fileID: 1890654482}
   composureMeter: {fileID: 957939662}
+  titleText: {fileID: 40539753}
+  subtitleText: {fileID: 9390817}
+  speakerNameText: {fileID: 418484367}
+  ibarraStateText: {fileID: 1308992774}
   instructionText: {fileID: 1481045798}
   provocationText: {fileID: 674281827}
   feedbackText: {fileID: 353686652}
